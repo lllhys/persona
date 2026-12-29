@@ -1,10 +1,13 @@
 # larkx changelog
 
-## 0.23.0 - 2026-12-29
+## 0.24.0 - 2026-12-29
 
 - Keep the resource key and Feishu metadata (name, size, MIME, duration and video cover) for inbound `FILE`, `AUDIO` and `MEDIA` messages in `normalize()`; pictures, stickers and rich-text post images are unchanged.
 - Serve file, voice and video media through `connector.thread.media` and `connector.archive.media` with the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, sniffing MIME from the bytes when needed. Resource keys stay out of logs and message parts.
 - Emit `file`, `audio` and `video` parts in Persona Messages (with name/size/ext, duration and a video poster where known), and let the message media route serve non-image bytes with a sensible MIME instead of 415; video posters are served with `?cover=1`.
+
+## 0.23.0 - 2026-12-29
+
 - Add explicit `at_all: true` to group and topic-group `larkx_send` and `larkx_edit` actions. It emits one native everyone AT node alongside named mentions, is refused for direct or unverified destinations, and leaves literal `@所有人` / `@All` text inert unless explicitly enabled.
 - Show a prominent Chinese/English/Japanese all-member notification warning on send and edit confirmation cards, and document the opt-in and same-source `/agent` boundary in the assistant guide.
 
