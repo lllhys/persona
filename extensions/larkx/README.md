@@ -25,6 +25,9 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - Adds five default-off advanced settings (`perspective_enabled`, `perspective_mode`, `perspective_profile_file`, `perspective_inline_notes`, `perspective_use_memory_hints`) to inject a Decision-before-Style Owner Perspective advisory layer (Persona, Perspective heuristics, Relationship scope, Style) while keeping security, guest airlock, anti-prompt-injection, `guest_dm_review`, and confirmation gates strictly authoritative. See [Owner Perspective](#owner-perspective-0140).
 - **Mention marks in group inbox context (0.14.1).**
   - Each message in a group or topic item's context says after its sender whom it really mentions: the signed-in user, everyone, or other people by name. People are told apart by account id, and an `@name` typed as plain text gets no mark. Triage reads these marks to tell a request to you from one to somebody else. Names in these lines are written without colons, line breaks or full-width brackets, so a name cannot pose as a mark.
+- **Read-only Feishu tools for coding Agents (0.18.0).**
+  - Coding Agents such as Claude Code and Codex (through `personad mcp`) can call 13 read-only Feishu tools declared in `agent_tools`: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_pinned`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`.
+  - The allowlist is explicit with no wildcard. Write actions and `larkx_read_state` (per-user read receipts) stay assistant-only, and tools added later are not exposed automatically.
 - **Message pinning (0.16.0).**
   - Adds the read-only `larkx_pinned` tool to list a chat's pinned messages newest first, and the confirmed `larkx_pin` / `larkx_unpin` actions for a known message in that chat.
 
@@ -159,7 +162,7 @@ With user consent, a host can call the `larkx_mark_read` action with `chat` and 
 
 `larkx_send` and `larkx_send_dm` also take `image` and `file`: the absolute path of a local picture (PNG, JPEG, GIF, WebP or BMP, up to 10 MB) or file (up to 30 MB) on the hub's machine. `text` is then optional; the text, the picture and the file each go as a message of their own, in that order, and `reply_to` puts all of them in the topic. The phone confirmation lists each file's name, type, size, path and SHA-256 prefix before the text. Nothing is uploaded until the user approves, and a file that changed after the card is not sent. Symbolic links, directories, devices, empty or oversized files, credential locations (`.ssh`, `.env`, private keys, the hub's `.persona` directory, this extension's data and the like) are refused. When the extension runs in the Linux sandbox (its own `/tmp` and no mount of the home directory), the hub validates the path on the host and copies only that one approved file into this extension's private data directory for the send; the confirmation card still shows the host path. No home directory or `/tmp` is mounted into the sandbox. Details are in the [extension guide](../../docs/extensions/larkx.md#pictures-and-files).
 
-## Choose where a reply goes (0.18.0)
+## Choose where a reply goes (0.19.0)
 
 `larkx_send` accepts an optional boolean `reply_in_thread` with `reply_to`. Leaving it out keeps the native topic reply under the target message. Passing `reply_in_thread: false` sends a quoted reply in the chat's main stream instead, and `image` and `file` follow the same placement. The value is strict: only JSON `true` or `false` is accepted.
 
