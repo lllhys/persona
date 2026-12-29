@@ -2881,6 +2881,41 @@ class CalendarTest(unittest.TestCase):
         self.assertIsNone(init_tz({"hub": {"timezone": ""}}))
         self.assertIsNone(init_tz({"hub": {"timezone": "Not/AZone"}}))
 
+    def test_calendar_operations_refresh_the_hub_timezone_from_hub_context(self):
+        self.c.tz = connector_mod.normalize_timezone("Asia/Shanghai")
+        seen = []
+
+        def context(method, params):
+            seen.append((method, params))
+            return {"timezone": "America/New_York", "locale": "en"}
+
+        self.hub.call = context
+        backend_events = mock.Mock(return_value=[])
+        self.backend.calendar_events = backend_events
+        self.c.tools_call({"name": "larkx_calendar_events", "args": {"start": "2026-12-30", "end": "2026-12-31"}})
+        self.assertEqual(seen, [("hub.context", {})])
+        self.assertEqual(self.c.tz, ZoneInfo("America/New_York"))
+        self.assertEqual(backend_events.call_args.args[:2], (
+            int(datetime.fromisoformat("2026-12-30T00:00:00-05:00").timestamp()),
+            int(datetime.fromisoformat("2026-12-31T00:00:00-05:00").timestamp())))
+
+        # A hub that does not answer hub.context keeps the last zone.
+        self.hub.call = mock.Mock(side_effect=RuntimeError("offline"))
+        backend_events.reset_mock()
+        self.c.tools_call({"name": "larkx_calendar_events", "args": {"start": "2026-12-30", "end": "2026-12-31"}})
+        self.assertEqual(self.c.tz, ZoneInfo("America/New_York"))
+        self.assertEqual(backend_events.call_args.args[:2], (
+            int(datetime.fromisoformat("2026-12-30T00:00:00-05:00").timestamp()),
+            int(datetime.fromisoformat("2026-12-31T00:00:00-05:00").timestamp())))
+
+        # A later timezone change is picked up for the KB items list too; an empty zone falls back to local time.
+        self.hub.call = mock.Mock(return_value={"timezone": "Europe/Berlin"})
+        self.c._calendar_items()
+        self.assertEqual(self.c.tz, ZoneInfo("Europe/Berlin"))
+        self.hub.call = mock.Mock(return_value={"timezone": ""})
+        self.c._calendar_items()
+        self.assertIsNone(self.c.tz)
+
     def test_tool_rejects_bad_dates_and_windows(self):
         self.backend.calendar_events = mock.Mock(return_value=[])
         cases = [

@@ -3198,8 +3198,22 @@ class Connector:
             out["permission"] = pm["authority"]
         return json.dumps(out, ensure_ascii=False)
 
+    def _refresh_tz(self):
+        """Pick up the hub's current time zone at a calendar operation boundary (hub.context); keep the last zone
+        when an older hub does not answer it."""
+        call = getattr(self.hub, "call", None)
+        if not callable(call):
+            return
+        try:
+            info = call("hub.context", {})
+        except Exception:
+            return
+        if isinstance(info, dict) and isinstance(info.get("timezone"), str):
+            self.tz = normalize_timezone(info["timezone"])
+
     def _tool_calendar_events(self, args):
         self._need_signed_in()
+        self._refresh_tz()
         fn = getattr(self.backend, "calendar_events", None)
         if not fn:
             raise RpcError("当前飞书连接不支持读取日历。", "unavailable")
@@ -4876,6 +4890,7 @@ class Connector:
         fn = getattr(self.backend, "calendar_events", None)
         if not fn or not callable(fn):
             return []
+        self._refresh_tz()
         now = time.time()
         from_ts = int(now - CALENDAR_EVENTS_BEHIND_HOURS * 3600)
         ahead = int(now + CALENDAR_EVENTS_AHEAD_DAYS * 86400)
