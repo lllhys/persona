@@ -110,6 +110,26 @@ class MessagingTest(unittest.TestCase):
         self.assertNotIn("retained parent text", body)
         self.assertEqual(self.api("messages/m_rec")["message"]["parts"], [])
 
+    def test_recalled_notice_follows_hub_locale(self):
+        self._add_recalled()
+        notices = {"zh-Hans": "消息已撤回", "en": "Message recalled", "ja": "メッセージは取り消されました"}
+        for locale, notice in notices.items():
+            self.c.locale = locale
+            previews = {c["id"]: c for c in self.api("conversations")["conversations"]}
+            self.assertEqual(previews["c_dm"]["preview"], notice, locale)
+            reply = self.api("messages/m_reply")["message"]
+            self.assertEqual(reply["reply_to"], {"id": "m_rec", "sender_name": "示例联系人", "summary": notice})
+            self.assertNotIn("recalled", reply["reply_to"])
+            body = json.dumps(reply, ensure_ascii=False)
+            self.assertNotIn("retained parent text", body)
+        for invalid in (None, "", "zh-Hans-CN", "fr", 1):
+            self.c.locale = invalid
+            previews = {c["id"]: c for c in self.api("conversations")["conversations"]}
+            self.assertEqual(previews["c_dm"]["preview"], "消息已撤回", repr(invalid))
+            reply = self.api("messages/m_reply")["message"]
+            self.assertEqual(reply["reply_to"]["summary"], "消息已撤回", repr(invalid))
+            self.assertNotIn("recalled", reply["reply_to"])
+
     def test_keep_recalled_messages_exposes_retained_content_with_recalled_mark(self):
         self._add_recalled()
         self.c.keep_recalled_messages = True

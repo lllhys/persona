@@ -22,7 +22,12 @@ EMOJI = {
     "CAKE": "🎂", "FIRE": "🔥", "HUG": "🤗", "THANKS": "🙏", "WAVE": "👋", "SURPRISED": "😮",
 }
 MARKER = re.compile(r"\[表情:([a-zA-Z0-9_+-]{1,64})\]")
-RECALLED_NOTICE = "消息已撤回"
+# Human-facing recalled notice in the hub language (hub.locale at startup), shown when retained text is hidden.
+RECALLED_NOTICES = {
+    "zh-Hans": "消息已撤回",
+    "en": "Message recalled",
+    "ja": "メッセージは取り消されました",
+}
 
 
 class Problem(Exception):
@@ -41,9 +46,13 @@ def _keep_recalled(c):
     return getattr(c, "keep_recalled_messages", False) is True
 
 
+def _recalled_notice(c):
+    return RECALLED_NOTICES.get(getattr(c, "locale", None), RECALLED_NOTICES["zh-Hans"])
+
+
 def _preview(c, row):
     if row.get("recalled") and not _keep_recalled(c):
-        return RECALLED_NOTICE
+        return _recalled_notice(c)
     return (row.get("text") or "").replace("\n", " ")[:200]
 
 
@@ -87,7 +96,7 @@ def message(c, row, extra):
             if keep and retained:
                 quoted.update({"summary": retained, "recalled": True})
             else:
-                quoted["summary"] = RECALLED_NOTICE
+                quoted["summary"] = _recalled_notice(c)
         else:
             quoted["summary"] = retained
         result["reply_to"] = quoted

@@ -2096,6 +2096,29 @@ class ConnectorTest(unittest.TestCase):
         for value in (False, None, "true", 1, [True]):
             self.assertIs(init_flag({"keep_recalled_messages": value}), False, repr(value))
 
+    def test_initialize_hands_hub_locale_to_connector(self):
+        def init_locale(hub=None, *, include_hub=True):
+            with tempfile.TemporaryDirectory() as data_dir, mock.patch.object(Connector, "start"):
+                plugin = main_mod.Plugin({"id": "larkx", "version": "0", "contributes": {}}, lambda *_: Backend())
+                params = {"protocol": main_mod.PROTOCOL, "extension": {"data_dir": data_dir}, "config": {}}
+                if include_hub:
+                    params["hub"] = hub
+                plugin.initialize(params)
+                try:
+                    return plugin.connector.locale
+                finally:
+                    plugin.connector.close()
+
+        self.assertEqual(init_locale(), "zh-Hans")
+        self.assertEqual(init_locale(None), "zh-Hans")
+        self.assertEqual(init_locale({}), "zh-Hans")
+        for locale in ("zh-Hans", "en", "ja"):
+            self.assertEqual(init_locale({"locale": locale}), locale)
+        for invalid in (None, "", "zh", "zh-Hans-CN", "fr", "EN", 1, True, ["en"]):
+            self.assertEqual(init_locale({"locale": invalid}), "zh-Hans", repr(invalid))
+        self.assertEqual(init_locale("en", include_hub=False), "zh-Hans")
+        self.assertEqual(init_locale(["en"]), "zh-Hans")
+
     def test_old_messages_are_pruned_without_archive_and_wiped_from_disk(self):
         self.sign_in()
         self.c.retention_days = 7

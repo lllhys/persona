@@ -297,6 +297,17 @@ def local_time(at):
     return datetime.fromtimestamp(at).strftime("%m-%d %H:%M")
 
 
+SUPPORTED_LOCALES = ("zh-Hans", "en", "ja")
+DEFAULT_LOCALE = "zh-Hans"
+
+
+def normalize_locale(value):
+    """The user's hub language (hub.locale); absent or unknown values keep DEFAULT_LOCALE."""
+    if isinstance(value, str) and value in SUPPORTED_LOCALES:
+        return value
+    return DEFAULT_LOCALE
+
+
 def normalize_retention_days(value):
     """The local message retention window (message_retention_days) in days; invalid values keep KEEP_DAYS."""
     if isinstance(value, bool) or not isinstance(value, int):
@@ -416,8 +427,10 @@ def _append_reply_suffix(raw, suffix):
 
 class Connector:
     def __init__(self, backend, store, hub, rules="", suffix="", prefix="", retention_days=KEEP_DAYS, command_threads=(),
-                 trusted_rules=(), *, guest_suffix=""):
+                 trusted_rules=(), *, guest_suffix="", locale=DEFAULT_LOCALE):
         self.backend = backend
+        # The user's language from hub.locale at startup; localized human-facing copy (messaging notices) follows it.
+        self.locale = normalize_locale(locale)
         # The user's own triage rules (setting triage_rules): handed over with every inbox item, the hub uses them
         # instead of its global ones. The hub reads at most 4000 characters.
         self.rules = (rules or "").strip()[:4000]
