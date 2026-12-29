@@ -27,7 +27,7 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - Each message in a group or topic item's context says after its sender whom it really mentions: the signed-in user, everyone, or other people by name. People are told apart by account id, and an `@name` typed as plain text gets no mark. Triage reads these marks to tell a request to you from one to somebody else. Names in these lines are written without colons, line breaks or full-width brackets, so a name cannot pose as a mark.
 - **Message pinning (0.16.0).**
   - Adds the read-only `larkx_pinned` tool to list a chat's pinned messages newest first, and the confirmed `larkx_pin` / `larkx_unpin` actions for a known message in that chat.
-- **Structured rich-text `POST` parts (0.17.0).**
+- **Structured rich-text `POST` parts (0.18.0).**
   - The Persona Messages timeline draws rich-text `POST` messages from structured parts: headings, paragraphs, ordered and unordered lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in display order. Parsed parts persist in a new additive `messages.parts` column; the plain `text` field, other message types, existing rows and over-limit or unreadable rich text keep the previous behavior.
 
 ## Persona Messages
