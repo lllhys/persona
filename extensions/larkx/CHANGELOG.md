@@ -3,7 +3,7 @@
 ## 0.17.0 - 2026-12-29
 
 - Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
-- Use the cached account label for message emoji markers when the catalogue is loaded, falling back to the static map or bracketed key. No image URLs are returned.
+- Keep message emoji marker text on the static glyph map or bracketed key; localized labels stay in the emoji catalogue. No image URLs are returned.
 
 ## 0.16.0 - 2026-12-29
 

@@ -1784,21 +1784,6 @@ class RealBackend:
             groups = [{"title": "Feishu", "keys": list(emojis)}]
         return {"emojis": emojis, "groups": groups}
 
-    def cached_emoji_label(self, key):
-        """The label for a message emoji marker from the cached catalogue; never calls the network."""
-        if not isinstance(key, str):
-            return ""
-        self._sync_emoji_account(self._account_id())
-        now = self._clock()
-        with self._emoji_lock:
-            catalogue = self._emoji_cache
-            fresh = now - self._emoji_cache_at < EMOJI_CACHE_SECONDS
-        if not catalogue or not fresh:
-            return ""
-        item = catalogue.get("emojis", {}).get(key)
-        label = item.get("label") if isinstance(item, dict) else None
-        return label if isinstance(label, str) else ""
-
     def create_chat(self, user):
         chat = self._client.create_chat(user)
         if not chat:

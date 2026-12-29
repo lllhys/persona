@@ -79,6 +79,13 @@ class MessagingTest(unittest.TestCase):
             "groups": [{"title": "Mine", "keys": ["CUSTOM", "OK"]}],
         })
         self.assertEqual(self.api("reactions/quick"), {"keys": ["CUSTOM", "OK"]})
+        # Localized labels stay in the picker; message text keeps the static glyph or bracketed key.
+        row = {"id": "m_emoji", "chat": "c_dm", "position": 9, "at": 0, "sender_name": "A", "sender": "u_a",
+               "type": "TEXT", "mine": False, "text": "[表情:OK] [表情:CUSTOM]",
+               "parent": "", "root": "", "media": []}
+        got = message(self.c, row, {})
+        self.assertEqual(got["text"], "👌 [CUSTOM]")
+        self.assertEqual([p["text"] for p in got["parts"] if p["kind"] == "emoji"], ["👌", "[CUSTOM]"])
 
     def test_emoji_routes_fall_back_to_the_static_list(self):
         def fail():
@@ -102,19 +109,22 @@ class MessagingTest(unittest.TestCase):
                     self.backend.quick_reactions = mru
                 self.assertEqual(self.api("reactions/quick"), {"keys": list(EMOJI)[:6]})
 
-    def test_message_uses_the_cached_account_label_when_present(self):
-        c = SimpleNamespace(backend=SimpleNamespace(cached_emoji_label=lambda key: {"THUMBSUP": "Thumbs Up"}.get(key, "")),
+    def test_message_markers_keep_the_static_glyph_even_with_an_account_catalogue(self):
+        def fail(_):
+            raise AssertionError("message text must not use localized catalogue labels")
+
+        c = SimpleNamespace(backend=SimpleNamespace(
+                                cached_emoji_label=fail,
+                                emoji_catalogue=lambda: {"emojis": {"THUMBSUP": {"label": "Thumbs Up"}},
+                                                         "groups": [{"title": "Mine", "keys": ["THUMBSUP"]}]}),
                             _same_chat_message=lambda chat, parent: None)
         row = {"id": "m1", "chat": "c1", "position": 1, "at": 0, "sender_name": "A", "sender": "u_a",
                "type": "TEXT", "mine": False, "text": "[表情:THUMBSUP] [表情:OK] [表情:UNKNOWN]",
                "parent": "", "root": "", "media": []}
         got = message(c, row, {})
-        self.assertEqual(got["text"], "Thumbs Up 👌 [UNKNOWN]")
-        self.assertEqual([p["text"] for p in got["parts"] if p["kind"] == "emoji"],
-                         ["Thumbs Up", "👌", "[UNKNOWN]"])
-        c.backend = SimpleNamespace()
-        got = message(c, row, {})
         self.assertEqual(got["text"], "👍 👌 [UNKNOWN]")
+        self.assertEqual([p["text"] for p in got["parts"] if p["kind"] == "emoji"],
+                         ["👍", "👌", "[UNKNOWN]"])
 
     def test_writes(self):
         route = "conversations/c_dm/messages"

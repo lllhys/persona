@@ -366,13 +366,10 @@ class EmojiCatalogueTest(unittest.TestCase):
             {"title": "More", "keys": ["THUMBSUP"]},
         ])
         self.assertEqual(backend._client.api.call_count, 2)
-        self.assertEqual(backend.cached_emoji_label("THUMBSUP"), "Thumbs Up")
-        self.assertEqual(backend.cached_emoji_label("MISSING"), "")
         # A second read inside the cache window finishes without another RPC.
         self.assertIs(backend.emoji_catalogue(), got)
         self.assertEqual(backend._client.api.call_count, 2)
         now[0] += 3601
-        self.assertEqual(backend.cached_emoji_label("THUMBSUP"), "")
         backend.emoji_catalogue()
         self.assertEqual(backend._client.api.call_count, 4)
 
@@ -427,14 +424,13 @@ class EmojiCatalogueTest(unittest.TestCase):
         backend._open()
         self.assertEqual(backend.emoji_catalogue()["groups"][0]["title"], "Feishu")
         self.assertEqual(backend.quick_reactions(), ["SMILE"])
-        self.assertEqual(backend.cached_emoji_label("SMILE"), "Smile")
         calls = client.api.call_count
 
         other = mock.Mock(user_id="u2")
         other.region.label = "Feishu"
         backend._auth = other
         backend._open()
-        self.assertEqual(backend.cached_emoji_label("SMILE"), "")
+        self.assertIsNone(backend._emoji_cache)
         backend.emoji_catalogue()
         backend.quick_reactions()
         self.assertEqual(client.api.call_count, calls + 3)
@@ -442,12 +438,11 @@ class EmojiCatalogueTest(unittest.TestCase):
         backend._auth.user_id = "u3"
         backend._save = lambda credentials: None
         backend._persist()
-        self.assertEqual(backend.cached_emoji_label("SMILE"), "")
+        self.assertIsNone(backend._emoji_cache)
 
         backend.logout()
         self.assertIsNone(backend._emoji_cache)
         self.assertIsNone(backend._quick_cache)
-        self.assertEqual(backend.cached_emoji_label("SMILE"), "")
 
     def test_emoji_catalogue_falls_back_to_one_group_when_the_panel_is_unavailable(self):
         for panel in ("empty", RuntimeError("panel down")):
@@ -566,9 +561,9 @@ class EmojiCatalogueTest(unittest.TestCase):
         worker.join(5)
         self.assertEqual(out["catalogue"]["emojis"], {"SMILE": {"label": "Old label"}})
         self.assertIsNone(backend._emoji_cache)
-        self.assertEqual(backend.cached_emoji_label("SMILE"), "")
-        self.assertEqual(backend.emoji_catalogue()["emojis"], {"OK": {"label": "New label"}})
-        self.assertEqual(backend.cached_emoji_label("OK"), "New label")
+        fresh = backend.emoji_catalogue()
+        self.assertEqual(fresh["emojis"], {"OK": {"label": "New label"}})
+        self.assertIs(backend._emoji_cache, fresh)
 
 
     def test_forward_validation_raises_preparation_error_and_normalize_tracks_deleted(self):

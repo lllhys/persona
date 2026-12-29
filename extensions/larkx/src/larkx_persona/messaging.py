@@ -36,16 +36,8 @@ def number(value):
     return int(value)
 
 
-def emoji_label(c, key):
-    """The cached account label for a message emoji marker, else the static map, else the bracketed key."""
-    lookup = getattr(getattr(c, "backend", None), "cached_emoji_label", None)
-    if callable(lookup):
-        try:
-            label = lookup(key)
-        except Exception:
-            label = None
-        if isinstance(label, str) and label:
-            return label
+def emoji_text(key):
+    """The static glyph for a message emoji marker, else the bracketed key. Localized labels stay in the picker."""
     return EMOJI.get(key, "[%s]" % key)
 
 
@@ -110,14 +102,14 @@ def message(c, row, extra):
     if extra.get("inline") and text.count("[表情]") == len(extra["inline"]):
         keys = iter(extra["inline"])
         text = re.sub(r"\[表情\]", lambda _: "[表情:%s]" % next(keys), text)
-    plain = MARKER.sub(lambda m: emoji_label(c, m[1]), text)
+    plain = MARKER.sub(lambda m: emoji_text(m[1]), text)
     parts, offset = [], 0
     for match in MARKER.finditer(text):
         if len(parts) >= 400:
             break
         if offset < match.start():
             parts.append({"kind": "text", "text": text[offset:match.start()]})
-        parts.append({"kind": "emoji", "key": match[1], "text": emoji_label(c, match[1])})
+        parts.append({"kind": "emoji", "key": match[1], "text": emoji_text(match[1])})
         offset = match.end()
     if offset < len(text):
         parts.append({"kind": "text", "text": text[offset:]})
