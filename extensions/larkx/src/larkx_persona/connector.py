@@ -14,6 +14,7 @@ import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from . import calendar_card, feed, outbound, transport
 from .agent_trusted import (
@@ -312,8 +313,21 @@ def local_time(at):
     return datetime.fromtimestamp(at).strftime("%m-%d %H:%M")
 
 
-def _parse_when(value):
-    """A tool's date: a day (YYYY-MM-DD, the day's start in the local time zone) or a full time (RFC3339)."""
+def normalize_timezone(value):
+    """The hub's time zone (canonical timezone name from `hub.timezone`), or None to use local time when absent or unknown."""
+    if not isinstance(value, str):
+        return None
+    name = value.strip()
+    if not name:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (KeyError, ValueError, OSError):
+        return None
+
+
+def _parse_when(value, tz=None):
+    """A tool's date: a day (YYYY-MM-DD, the day's start in the hub's time zone) or a full time (RFC3339)."""
     text = str(value).strip()
     if not text:
         return None
@@ -325,16 +339,17 @@ def _parse_when(value):
     except ValueError:
         pass
     try:
-        return datetime.strptime(text, "%Y-%m-%d").astimezone()
+        day = datetime.strptime(text, "%Y-%m-%d")
     except ValueError:
         return None
+    return day.replace(tzinfo=tz) if tz is not None else day.astimezone()
 
 
-def _when_label(at, all_day):
-    """An event's time as a reader says it: the day for an all-day event, the local time otherwise."""
+def _when_label(at, all_day, tz=None):
+    """An event's time as a reader says it: the day for an all-day event, the hub's local time otherwise."""
     if at <= 0:
         return ""
-    when = datetime.fromtimestamp(at).astimezone()
+    when = datetime.fromtimestamp(at, tz) if tz is not None else datetime.fromtimestamp(at).astimezone()
     if all_day:
         return when.strftime("%Y-%m-%d")
     label = when.isoformat(timespec="seconds")
@@ -488,8 +503,11 @@ def _append_reply_suffix(raw, suffix):
 
 class Connector:
     def __init__(self, backend, store, hub, rules="", suffix="", prefix="", retention_days=KEEP_DAYS, command_threads=(),
-                 trusted_rules=(), *, guest_suffix=""):
+                 trusted_rules=(), *, guest_suffix="", tz=None):
         self.backend = backend
+        # The user's time zone from the hub (`hub.timezone`); None keeps local time for date-only calendar input and
+        # displayed event times.
+        self.tz = normalize_timezone(tz)
         # The user's own triage rules (setting triage_rules): handed over with every inbox item, the hub uses them
         # instead of its global ones. The hub reads at most 4000 characters.
         self.rules = (rules or "").strip()[:4000]
@@ -3144,17 +3162,17 @@ class Connector:
         fn = getattr(self.backend, "calendar_events", None)
         if not fn:
             raise RpcError("当前飞书连接不支持读取日历。", "unavailable")
-        start = datetime.now().astimezone()
+        start = datetime.now(self.tz) if self.tz is not None else datetime.now().astimezone()
         raw = str(args.get("start") or "").strip()
         if raw:
-            when = _parse_when(raw)
+            when = _parse_when(raw, self.tz)
             if when is None:
                 raise RpcError("start is not a date (YYYY-MM-DD) or a time (RFC3339): " + raw, "invalid_params")
             start = when
         end = start + timedelta(days=self._bounded_int(args.get("days"), 7, 1, 90))
         raw = str(args.get("end") or "").strip()
         if raw:
-            when = _parse_when(raw)
+            when = _parse_when(raw, self.tz)
             if when is None:
                 raise RpcError("end is not a date (YYYY-MM-DD) or a time (RFC3339): " + raw, "invalid_params")
             end = when
@@ -3178,8 +3196,8 @@ class Connector:
             line = "\t".join([
                 str(ev.get("id") or ""),
                 str(ev.get("title") or ""),
-                _when_label(_parse_int(ev.get("start")), all_day),
-                _when_label(_parse_int(ev.get("end")), all_day),
+                _when_label(_parse_int(ev.get("start")), all_day, self.tz),
+                _when_label(_parse_int(ev.get("end")), all_day, self.tz),
             ])
             calendar = str(ev.get("calendar") or "").strip()
             if calendar:

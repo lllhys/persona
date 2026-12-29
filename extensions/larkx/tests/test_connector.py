@@ -13,6 +13,7 @@ import time
 import unittest
 from datetime import datetime
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
@@ -2588,6 +2589,72 @@ class CalendarTest(unittest.TestCase):
             int(datetime(2026, 1, 1).astimezone().timestamp()),
             int(datetime(2026, 1, 2).astimezone().timestamp()),
         ))
+
+    def test_tool_uses_hub_timezone_for_dates_and_labels(self):
+        self.c.tz = connector_mod.normalize_timezone("Asia/Shanghai")
+        start_ts = int(datetime.fromisoformat("2026-12-30T00:00:00+08:00").timestamp())
+        end_ts = int(datetime.fromisoformat("2026-12-31T00:00:00+08:00").timestamp())
+        event_start = int(datetime.fromisoformat("2026-12-30T09:00:00+08:00").timestamp())
+        event_end = int(datetime.fromisoformat("2026-12-30T09:30:00+08:00").timestamp())
+        backend_events = mock.Mock(return_value=[
+            {"id": "i1", "title": "Standup", "calendar": "Work", "start": event_start, "end": event_end,
+             "all_day": False, "url": "https://calendar.example/e1"},
+            {"id": "i2", "title": "Offsite", "calendar": "Team", "start": start_ts,
+             "end": int(datetime.fromisoformat("2026-12-30T23:59:00+08:00").timestamp()),
+             "all_day": True, "url": ""},
+        ])
+        self.backend.calendar_events = backend_events
+        out = self.c.tools_call({"name": "larkx_calendar_events", "args": {
+            "start": "2026-12-30", "end": "2026-12-31"}})["text"]
+        backend_events.assert_called_once_with(start_ts, end_ts, 100)
+        lines = out.splitlines()
+        self.assertEqual(lines[0].split("\t")[2:4], ["2026-12-30T09:00:00+08:00", "2026-12-30T09:30:00+08:00"])
+        self.assertEqual(lines[1].split("\t")[2:4], ["2026-12-30", "2026-12-30"])
+        # RFC3339 times stay absolute; only their label follows the hub's zone.
+        backend_events.reset_mock()
+        out = self.c.tools_call({"name": "larkx_calendar_events", "args": {
+            "start": "2026-12-30T01:00:00Z", "end": "2026-12-30T01:30:00Z"}})["text"]
+        backend_events.assert_called_once_with(event_start, event_end, 100)
+        self.assertEqual(out.splitlines()[0].split("\t")[2], "2026-12-30T09:00:00+08:00")
+
+    def test_invalid_or_absent_hub_timezone_falls_back_to_local_time(self):
+        for name in (None, "", "Not/AZone", "UTC+8"):
+            self.assertIsNone(connector_mod.normalize_timezone(name))
+        self.assertEqual(connector_mod.normalize_timezone("Asia/Shanghai"), ZoneInfo("Asia/Shanghai"))
+        self.c.tz = connector_mod.normalize_timezone("Not/AZone")
+        backend_events = mock.Mock(return_value=[])
+        self.backend.calendar_events = backend_events
+        self.c.tools_call({"name": "larkx_calendar_events", "args": {"start": "2026-12-30", "end": "2026-12-31"}})
+        self.assertEqual(backend_events.call_args.args[:2], (
+            int(datetime(2026, 12, 30).astimezone().timestamp()),
+            int(datetime(2026, 12, 31).astimezone().timestamp()),
+        ))
+        at = int(datetime(2026, 12, 30, 9, 0).astimezone().timestamp())
+        when = datetime.fromtimestamp(at).astimezone()
+        expected = when.isoformat(timespec="seconds")
+        expected = expected[:-6] + "Z" if expected.endswith("+00:00") else expected
+        self.assertEqual(connector_mod._when_label(at, False, None), expected)
+        self.assertEqual(connector_mod._when_label(at, True, None), when.strftime("%Y-%m-%d"))
+        utc_at = int(datetime.fromisoformat("2026-12-30T01:00:00+00:00").timestamp())
+        self.assertEqual(connector_mod._when_label(utc_at, False, ZoneInfo("UTC")), "2026-12-30T01:00:00Z")
+        self.assertEqual(connector_mod._when_label(utc_at, False, ZoneInfo("Asia/Shanghai")), "2026-12-30T09:00:00+08:00")
+        self.assertEqual(connector_mod._when_label(0, False, ZoneInfo("Asia/Shanghai")), "")
+
+    def test_initialize_hands_hub_timezone_to_connector(self):
+        def init_tz(params):
+            with tempfile.TemporaryDirectory() as data_dir, mock.patch.object(Connector, "start"):
+                plugin = main_mod.Plugin({"id": "larkx", "version": "0", "contributes": {}}, lambda *_: Backend())
+                plugin.initialize({"protocol": main_mod.PROTOCOL, "extension": {"data_dir": data_dir}, **params})
+                try:
+                    return plugin.connector.tz
+                finally:
+                    plugin.connector.close()
+
+        self.assertEqual(init_tz({"hub": {"timezone": "Asia/Shanghai"}}), ZoneInfo("Asia/Shanghai"))
+        self.assertIsNone(init_tz({}))
+        self.assertIsNone(init_tz({"hub": None}))
+        self.assertIsNone(init_tz({"hub": {"timezone": ""}}))
+        self.assertIsNone(init_tz({"hub": {"timezone": "Not/AZone"}}))
 
     def test_tool_rejects_bad_dates_and_windows(self):
         self.backend.calendar_events = mock.Mock(return_value=[])
