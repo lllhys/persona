@@ -2940,7 +2940,11 @@ class Connector:
         if not isinstance(remote, dict):
             remote = {}
         name = str(remote.get("name") or local.get("name") or "")
-        kind = str(remote.get("kind") or local.get("kind") or "group")
+        local_kind = str(local.get("kind") or "")
+        remote_kind = str(remote.get("kind") or "")
+        # feed.classify_chat marks a 1:1 AI or customer-service chat as bot/official locally, while the remote
+        # chat info answers the plain P2P type (dm); keep the specialized local kind.
+        kind = local_kind if local_kind in ("bot", "official") else (remote_kind or local_kind or "group")
         remote_mute = remote.get("mute")
         mute = remote_mute if remote_mute in ("muted", "normal") else (local.get("mute") or "unknown")
         try:

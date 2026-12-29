@@ -2265,6 +2265,36 @@ class ConnectorTest(unittest.TestCase):
             self.c.tools_call({"name": "larkx_messages", "args": {"chat": "c3", "unread": True}})["text"],
             "这个会话没有未读消息。")
 
+    def test_larkx_messages_unread_excludes_own_messages(self):
+        now = time.time()
+        self.c.store.upsert_feed_chat({
+            "id": "g1", "name": "项目群", "kind": "group", "mute": "normal",
+            "unread": 2, "read_position": 10, "last_position": 12, "last_at": now,
+        }, now)
+        self.c.store.add_message(message("m10", "g1", 10, kind="group", text="已读", at=now - 300),
+                                 "小明", False, history_only=True)
+        self.c.store.add_message(message("mine_main", "g1", 11, kind="group", text="我发的", at=now - 200),
+                                 "我", True, history_only=True)
+        self.c.store.add_message(message("mine_topic", "g1", -3, kind="group", text="我在话题里的回复", root="m10",
+                                         at=now - 100, in_topic=True), "我", True, history_only=True)
+        self.c.store.add_message(message("t_new", "g1", -3, kind="group", text="新话题回复", root="m10",
+                                         at=now - 50, in_topic=True), "小明", False, history_only=True)
+        lines = self.c.tools_call({"name": "larkx_messages", "args": {"chat": "g1", "unread": True}})["text"].splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("[id=t_new "))
+
+        # Without a read position, the newest unread count incoming messages are returned; own replies never count.
+        self.c.store.upsert_feed_chat({
+            "id": "c2", "name": "小红", "kind": "dm", "mute": "normal",
+            "unread": 2, "read_position": 0, "last_position": 0, "last_at": now,
+        }, now)
+        self.c.store.add_message(message("n1", "c2", 1, text="收到的", at=now - 300, kind="dm"), "小红", False,
+                                 history_only=True)
+        self.c.store.add_message(message("n2", "c2", 2, text="我回的", at=now - 10, kind="dm"), "我", True,
+                                 history_only=True)
+        lines = self.c.tools_call({"name": "larkx_messages", "args": {"chat": "c2", "unread": True}})["text"].splitlines()
+        self.assertEqual([line.split("]")[0] for line in lines], ["[id=n1"])
+
     def test_larkx_messages_unread_includes_topic_replies_by_activity_time(self):
         now = time.time()
         self.c.store.upsert_feed_chat({
@@ -2499,6 +2529,25 @@ class ConnectorTest(unittest.TestCase):
         with self.assertRaises(RpcError) as ctx:
             self.c.tools_call({"name": "larkx_chat_info", "args": {"chat": "unknown_chat"}})
         self.assertEqual(ctx.exception.code, "invalid_params")
+
+    def test_larkx_chat_info_keeps_local_bot_and_official_kinds(self):
+        self.sign_in()
+        now = time.time()
+        for chat_id, local_kind in (("bot1", "bot"), ("official1", "official")):
+            self.c.store.upsert_feed_chat({
+                "id": chat_id, "name": "服务号", "kind": local_kind, "mute": "normal",
+                "unread": 0, "read_position": 0, "last_position": 1, "last_at": now,
+            }, now)
+            self.backend.chats[chat_id] = {"name": "服务号", "kind": "dm", "mute": "normal", "last_position": 1}
+            out = self.c.tools_call({"name": "larkx_chat_info", "args": {"chat": chat_id}})["text"]
+            self.assertIn("kind: " + local_kind, out)
+        self.c.store.upsert_feed_chat({
+            "id": "d1", "name": "小王", "kind": "group", "mute": "normal",
+            "unread": 0, "read_position": 0, "last_position": 1, "last_at": now,
+        }, now)
+        self.backend.chats["d1"] = {"name": "小王", "kind": "dm", "mute": "normal", "last_position": 1}
+        out = self.c.tools_call({"name": "larkx_chat_info", "args": {"chat": "d1"}})["text"]
+        self.assertIn("kind: dm", out)
 
     def test_larkx_members_q_filters_by_name_case_insensitively(self):
         self.sign_in()
