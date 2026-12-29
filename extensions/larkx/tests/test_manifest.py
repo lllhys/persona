@@ -32,6 +32,7 @@ class ManifestTest(unittest.TestCase):
                 "larkx_status",
                 "larkx_chats",
                 "larkx_messages",
+                "larkx_pinned",
                 "larkx_history",
                 "larkx_context",
                 "larkx_search_messages",
