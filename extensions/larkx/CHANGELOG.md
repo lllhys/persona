@@ -1,10 +1,13 @@
 # larkx changelog
 
-## 0.16.0 - 2026-12-29
+## 0.17.0 - 2026-12-29
 
 - Expose recalled message state in the messaging API with `recalled: true` and `reply_to.recalled` for quoted recalled parents. The new advanced setting `keep_recalled_messages` (default `false`) controls whether the retained body and quoted summary are returned; when off, recalled messages carry no retained parts or text and conversation previews show the recalled notice.
 - Mark recalled rows in `larkx_messages` and `larkx_context` lines with `recalled=true` metadata and in thread pages with `recalled: true`. When `keep_recalled_messages` is off, media downloads for recalled messages are refused. Existing filters that skip recalled messages for triggers, forwarding and editing are unchanged.
 - Add `keep_recalled_messages` (advanced, default `false`) with English, Simplified Chinese and Japanese labels, and document it in the README.
+
+## 0.16.0 - 2026-12-29
+
 - Add the read-only `larkx_pinned` tool to list a chat's pinned messages, newest first, with each message's id, sender, time and text.
 - Add confirmed `larkx_pin` and `larkx_unpin` actions for known messages in a chat. Unpinning looks up the pin id by message id before deleting it; the connector rejects unknown, cross-chat, system, recalled and deleted targets and keeps the same `request_id` idempotent.
 
