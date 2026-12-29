@@ -27,6 +27,8 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
 - **Read-only Feishu tools for coding Agents (0.16.0).**
   - Coding Agents such as Claude Code and Codex (through `personad mcp`) can call 12 read-only Feishu tools declared in `agent_tools`: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`.
   - The allowlist is explicit with no wildcard. Write actions and `larkx_read_state` (per-user read receipts) stay assistant-only, and tools added later are not exposed automatically.
+- **Message pinning (0.16.0).**
+  - Adds the read-only `larkx_pinned` tool to list a chat's pinned messages newest first, and the confirmed `larkx_pin` / `larkx_unpin` actions for a known message in that chat.
 
 ## Persona Messages
 
@@ -146,6 +148,8 @@ The hook runs on a channel RPC worker after claiming the ref. `channel.send` han
 The read-only `larkx_history` tool pages through a known chat by position. Follow its exclusive `before` cursor until zero, even across gaps. Backfilled messages support media, replies and reactions without generating archive events or inbox items. `larkx_messages` and `larkx_context` include the signed-in user's own reaction keys (`my_reactions=...`) in each message's leading metadata header when present (reusing the local reaction cache and bounded online refresh with no participant identities). `larkx_message_emotions` accepts `include_mine` for the signed-in user's own keys and aggregate counts. Feishu's `Typing` pseudo-reaction is omitted from counts and owner keys. No participant list is returned. The gated action `larkx_react` sets or clears one reaction and verifies it by reading membership back.
 
 With user consent, a host can call the `larkx_mark_read` action with `chat` and `message_id` to mark the chat read through an incoming message. Other participants may see the receipt. The connector derives the position from its local copy and rejects unknown or cross-chat targets, outgoing messages, system messages and topic replies. Reuse the same `request_id` for retries. Receiving messages, polling and reading history never trigger this action.
+
+`larkx_pinned` lists a chat's pinned messages newest first (`pin.PullChatPinsRequest`), one line per pin with message id, sender, time and text. With user consent, the gated actions `larkx_pin` and `larkx_unpin` pin or unpin a known message in the chat (`pin.PutPinRequest`; unpinning resolves the pin id through `pin.PullPinsByMessageIDsRequest` and calls `pin.DeletePinRequest`). Unknown, cross-chat, system, recalled and deleted messages are rejected, and the same `request_id` returns the first result.
 
 `larkx_send` accepts `mentions: [{id, name}]` using the exact person or bot and numeric id returned by `larkx_members` or `larkx_search`; write `@name` literally in `text` for each target. It builds a rich-text AT element and the notification user-id list, so the target gets a real mention rather than plain text. Without `mentions`, an @name stays ordinary text and the original send path is unchanged. Assistant replies resolve exact names from the chat's member/bot roster (via `PullChatChattersRequest`) as well as recent senders and historical mentions; unknown or ambiguous names are never guessed.
 
