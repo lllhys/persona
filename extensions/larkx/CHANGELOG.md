@@ -5,6 +5,10 @@
 - Render Feishu rich-text `POST` messages in Persona Messages with structured parts: headings, paragraphs, lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in their original order. The plain `text` field for copy and notifications is unchanged.
 - Persist parsed parts in a new additive `messages.parts` column (`'[]'` for existing rows) and fall back to the previous plain-text parts for unknown, malformed, too-deep or over-limit rich text.
 
+## 0.15.1 - 2026-12-29
+
+- Omit Feishu's `Typing` pseudo-reaction from reaction counts and the signed-in user's own reaction keys, so it never appears as an emoji reaction in message lists, context or emotion results.
+
 ## 0.15.0 - 2026-12-29
 
 - Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
