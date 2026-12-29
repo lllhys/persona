@@ -4,6 +4,7 @@
 
 - Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
 - Feed calendar items into `connector.items.list`: `kind: "events"` for busy events from yesterday through 8 days ahead and `kind: "meetings"` for the latest 30 meetings from the 90 days behind that. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
+- Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
 
 ## 0.14.2 - 2026-12-29
 
