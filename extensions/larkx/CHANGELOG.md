@@ -5,6 +5,10 @@
 - Expose recalled message state in the messaging API with `recalled: true` and `reply_to.recalled` for quoted recalled parents. The new advanced setting `keep_recalled_messages` (default `false`) controls whether the retained body and quoted summary are returned; when off, recalled messages carry no retained parts or text and conversation previews show the recalled notice in the hub language (`en`, `zh-Hans` or `ja`, defaulting to `zh-Hans`).
 - Mark recalled rows in `larkx_messages` and `larkx_context` lines with `recalled=true` metadata and in thread pages with `recalled: true`. When `keep_recalled_messages` is off, media downloads for recalled messages are refused. Existing filters that skip recalled messages for triggers, forwarding and editing are unchanged.
 - Add `keep_recalled_messages` (advanced, default `false`) with English, Simplified Chinese and Japanese labels, and document it in the README.
+- Extend `larkx_messages` with `ids` (1–50 specific message ids of that chat; missing ones are fetched from Feishu and stored), `unread: true` (only the chat's unread non-system messages, using its synced read position or unread count) and `thread_reply_count: true` (adds `replies=N` to topic roots, omitted when the lookup fails).
+- Add read-only `larkx_chat_info` (name, kind, member count, mute state, unread count and last position) and `larkx_doc_titles` (up to 20 links and their titles via `docs.PullDocByURLsRequest`).
+- Add an optional `q` filter to `larkx_members` for a case-insensitive member-name substring.
+- Resolve `items.doc_title` through the batch document-title lookup first, falling back to document search.
 
 ## 0.20.1 - 2026-12-29
 
