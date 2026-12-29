@@ -5,6 +5,10 @@
 - Render Feishu rich-text `POST` messages in Persona Messages with structured parts: headings, paragraphs, lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in their original order. The plain `text` field for copy and notifications is unchanged.
 - Persist parsed parts in a new additive `messages.parts` column (`'[]'` for existing rows) and fall back to the previous plain-text parts for unknown, malformed, too-deep or over-limit rich text.
 
+## 0.19.1 - 2026-12-29
+
+- Report the original topic root for guest requests inside a private chat topic when the root is stored in that chat. This lets the owner continue the same conversation after a visitor follows up. Main-stream quotes keep their own request IDs.
+
 ## 0.19.0 - 2026-12-29
 
 - Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
