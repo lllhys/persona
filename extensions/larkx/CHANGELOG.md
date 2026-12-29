@@ -1,10 +1,13 @@
 # larkx changelog
 
-## 0.18.0 - 2026-12-29
+## 0.19.0 - 2026-12-29
 
 - Keep the resource key and Feishu metadata (name, size, MIME, duration and video cover) for inbound `FILE`, `AUDIO` and `MEDIA` messages in `normalize()`; pictures, stickers and rich-text post images are unchanged.
 - Serve file, voice and video media through `connector.thread.media` and `connector.archive.media` with the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, sniffing MIME from the bytes when needed. Resource keys stay out of logs and message parts.
 - Emit `file`, `audio` and `video` parts in Persona Messages (with name/size/ext, duration and a video poster where known), and let the message media route serve non-image bytes with a sensible MIME instead of 415; video posters are served with `?cover=1`.
+
+## 0.18.0 - 2026-12-29
+
 - Declare an explicit `agent_tools` allowlist so coding Agents can use 12 read-only Feishu tools: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`. Write actions and `larkx_read_state` are excluded, and no wildcard is used.
 
 ## 0.17.0 - 2026-12-29
