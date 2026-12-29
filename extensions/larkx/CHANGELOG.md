@@ -1,5 +1,9 @@
 # larkx changelog
 
+## 0.14.3 - 2026-12-29
+
+- Omit Feishu's `Typing` pseudo-reaction from reaction counts and the signed-in user's own reaction keys, so it never appears as an emoji reaction in message lists, context or emotion results.
+
 ## 0.14.2 - 2026-12-29
 
 - Offer the signed-in account for ordinary Lark CLI Inbox replies when Feishu confirms the exact conversation. The sender hint explains that the reply posts as a new message. Threads and unverified destinations stay unavailable.
