@@ -30,6 +30,11 @@ BACKOFF_MOST = 60
 TYPING_REACTION = "Typing"
 
 
+def owner_reaction_keys(types):
+    """The signed-in user's own reaction keys, without Feishu's Typing pseudo-reaction."""
+    return [str(t) for t in types or [] if t and str(t) != TYPING_REACTION]
+
+
 class Expired(Exception):
     """The session is over: the user has to scan again. Not being able to reach Feishu is any other exception."""
 
