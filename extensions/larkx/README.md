@@ -27,7 +27,7 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - Each message in a group or topic item's context says after its sender whom it really mentions: the signed-in user, everyone, or other people by name. People are told apart by account id, and an `@name` typed as plain text gets no mark. Triage reads these marks to tell a request to you from one to somebody else. Names in these lines are written without colons, line breaks or full-width brackets, so a name cannot pose as a mark.
 - **Message pinning (0.16.0).**
   - Adds the read-only `larkx_pinned` tool to list a chat's pinned messages newest first, and the confirmed `larkx_pin` / `larkx_unpin` actions for a known message in that chat.
-- **Inbound files, voice messages and videos (0.17.0).**
+- **Inbound files, voice messages and videos (0.18.0).**
   - Incoming `FILE`, `AUDIO` (voice) and `MEDIA` (video) messages keep their resource key and Feishu metadata (name, size, MIME, duration and video cover) instead of only a name. `connector.thread.media` and `connector.archive.media` serve them through the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, with MIME sniffed from the bytes when the download header is generic. Resource keys and bytes are never logged or put into message text parts.
   - Persona Messages draws these messages as `file`, `audio` and `video` parts pointing at `messages/<id>/media/<index>` (file name/size/extension, audio and video duration, video poster when a cover exists). The media route serves non-image bytes with their MIME rather than refusing them; `?cover=1` serves a video's cover picture. Images, stickers and rich-text post pictures are unchanged.
 
