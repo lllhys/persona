@@ -24,12 +24,16 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - Adds five default-off advanced settings (`perspective_enabled`, `perspective_mode`, `perspective_profile_file`, `perspective_inline_notes`, `perspective_use_memory_hints`) to inject a Decision-before-Style Owner Perspective advisory layer (Persona, Perspective heuristics, Relationship scope, Style) while keeping security, guest airlock, anti-prompt-injection, `guest_dm_review`, and confirmation gates strictly authoritative. See [Owner Perspective](#owner-perspective-0140).
 - **Mention marks in group inbox context (0.14.1).**
   - Each message in a group or topic item's context says after its sender whom it really mentions: the signed-in user, everyone, or other people by name. People are told apart by account id, and an `@name` typed as plain text gets no mark. Triage reads these marks to tell a request to you from one to somebody else. Names in these lines are written without colons, line breaks or full-width brackets, so a name cannot pose as a mark.
+- **Structured rich-text `POST` parts (0.15.0).**
+  - The Persona Messages timeline draws rich-text `POST` messages from structured parts: headings, paragraphs, ordered and unordered lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in display order. Parsed parts persist in a new additive `messages.parts` column; the plain `text` field, other message types, existing rows and over-limit or unreadable rich text keep the previous behavior.
 
 ## Persona Messages
 
 Enable **Messages** in Persona settings and select the Feishu source. The existing connector signs in and supplies the chat archive. The host renders the conversation list, timeline, composer, previews and reaction controls. The plugin serves the standard messaging routes only on the private Unix socket provided by the hub. Connector-only hosts can still run over stdio.
 
 The source offers text, in-chat quoted replies, image/file uploads and reactions for known chats. The signed-in device must authorize writes. Attachments are separate messages. The timeline covers main-chat positions. It does not report remote read state, list topic replies, or supply unread counts. A local archive belongs to one account. Use separate data directories for different accounts. The agent confirmation policy for connector actions is unchanged.
+
+Rich-text `POST` messages are drawn from stored structured parts: headings, paragraphs, ordered and unordered lists, quotes, code blocks with their language, dividers, inline marks, links, @mentions, emojis and inline images in display order. The plain `text` field for copy, notifications and previews stays as before, and older rows, other message types, malformed rich text and messages over the part limits keep the previous plain-text parts.
 
 ## Installation notes
 
