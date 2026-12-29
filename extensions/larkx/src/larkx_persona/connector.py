@@ -2789,8 +2789,9 @@ class Connector:
         return unread, rows
 
     def _missing_unread_positions(self, chat, row, rows, limit):
-        """Recent main-chat positions that may hold unread messages but are not cached, at most CATCH_UP_MESSAGES.
-        Empty when the local query already returned rows over a complete window and the read boundary is cached."""
+        """Recent main-chat positions that may hold unread messages but are not cached, at most CATCH_UP_MESSAGES,
+        plus the exact read boundary when it is not cached. Empty when the local query already returned rows over a
+        complete window and the exact read boundary is cached."""
         read_position = max(0, int(row.get("read_position") or 0))
         unread = max(0, int(row.get("unread") or 0))
         last_pos = int(row.get("last_position") or 0)
@@ -2809,9 +2810,9 @@ class Connector:
         lo = min(lo, last_pos)
         have = self.store.cached_positions(chat, lo, last_pos)
         missing = [p for p in range(lo, last_pos + 1) if p not in have]
-        if (read_position > 0 and self.store.read_boundary_at(chat, read_position) is None
-                and read_position not in missing):
-            missing.append(read_position)
+        if read_position > 0 and read_position not in have and read_position not in missing:
+            if not self.store.cached_positions(chat, read_position, read_position):
+                missing.append(read_position)
         if rows and not missing:
             return []
         return sorted(set(missing))
@@ -2845,7 +2846,15 @@ class Connector:
         if not rows or not self._signed_in:
             return {}
         fn = getattr(self.backend, "thread_reply_counts", None)
-        roots = list(dict.fromkeys(root for m in rows for root in (_topic_root(m),) if root))[:THREAD_MOST]
+        candidates = []
+        for m in rows:
+            root = _topic_root(m)
+            if root:
+                candidates.append(root)
+            elif m.get("id") and m.get("type") != "SYSTEM":
+                # A normal-group thread starter can have an empty root; query it as a thread root message id.
+                candidates.append(str(m["id"]))
+        roots = list(dict.fromkeys(candidates))[:THREAD_MOST]
         if not fn or not roots:
             return {}
         try:
@@ -2863,7 +2872,7 @@ class Connector:
                 value = int(count)
             except (TypeError, ValueError):
                 continue
-            if value >= 0:
+            if value > 0:
                 out[str(tid)] = value
         return out
 
@@ -5289,7 +5298,7 @@ def _message_line(m, owner_reactions=(), replies=None):
         meta.append("root=%s" % root)
     if parent and parent != "0" and parent != root and parent != msg_id:
         meta.append("parent=%s" % parent)
-    if isinstance(replies, int) and not isinstance(replies, bool) and replies >= 0:
+    if isinstance(replies, int) and not isinstance(replies, bool) and replies > 0:
         meta.append("replies=%d" % replies)
     reactions = list(dict.fromkeys(
         k for k in (owner_reactions or ())

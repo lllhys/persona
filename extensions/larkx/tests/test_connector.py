@@ -2091,6 +2091,34 @@ class ConnectorTest(unittest.TestCase):
         self.assertEqual([line.split("]")[0] for line in lines], ["[id=n2", "[id=n3", "[id=n4"])
         self.assertEqual(calls, [("c4", [1, 3, 4])])
 
+    def test_larkx_messages_unread_fetches_exact_read_boundary_behind_latest_window(self):
+        self.sign_in()
+        now = time.time()
+        calls = []
+        self.backend.older = {
+            5: message("m5", "g_far", 5, kind="group", text="已读到这条", at=now - 100),
+        }
+        self.backend.history = lambda chat, positions: calls.append((chat, list(positions))) or [
+            self.backend.older[p] for p in positions if p in self.backend.older]
+        self.c.store.upsert_feed_chat({
+            "id": "g_far", "name": "大群", "kind": "group", "mute": "normal",
+            "unread": 2, "read_position": 5, "last_position": 90, "last_at": now,
+        }, now)
+        self.c.store.add_message(message("old_read", "g_far", 2, kind="group", text="更早的已读",
+                                         at=now - 1000), "小明", False, history_only=True)
+        self.c.store.add_message(message("t_read", "g_far", -1, kind="group", text="已读过的话题回复",
+                                         root="old_read", at=now - 300, in_topic=True),
+                                 "小明", False, history_only=True)
+        self.c.store.add_message(message("t_unread", "g_far", -1, kind="group", text="新话题回复",
+                                         root="m5", at=now - 50, in_topic=True),
+                                 "小明", False, history_only=True)
+        lines = self.c.tools_call({"name": "larkx_messages", "args": {
+            "chat": "g_far", "unread": True,
+        }})["text"].splitlines()
+        self.assertEqual(calls, [("g_far", [5] + list(range(41, 91)))])
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("[id=t_unread "))
+
     def test_larkx_messages_unread_distinguishes_incomplete_cache_from_read_chat(self):
         self.sign_in()
         now = time.time()
@@ -2143,6 +2171,39 @@ class ConnectorTest(unittest.TestCase):
         }})["text"]
         self.assertTrue(degraded.startswith("[id=m3] "))
         self.assertTrue(any("fetching thread reply counts failed: RuntimeError" in line for line in self.hub.logs))
+
+    def test_larkx_messages_thread_reply_count_queries_root_ids_without_topic_root(self):
+        self.sign_in()
+        now = time.time()
+        self.c.on_message(message("r1", "g1", 1, kind="group", text="普通群话题根", at=now - 30))
+        self.c.on_message(message("m_plain", "g1", 2, kind="group", text="普通消息", at=now - 20))
+        self.c.on_message(message("s1", "g1", 3, kind="group", text="系统消息", msg_type="SYSTEM",
+                                  at=now - 10))
+        self.backend.thread_reply_counts = mock.Mock(
+            return_value={"r1": 3, "m_plain": 0})
+        lines = self.c.tools_call({"name": "larkx_messages", "args": {
+            "chat": "g1", "thread_reply_count": True,
+        }})["text"].splitlines()
+        self.backend.thread_reply_counts.assert_called_once_with(["r1", "m_plain"])
+        by_id = {line.split("]")[0]: line for line in lines}
+        self.assertTrue(by_id["[id=r1 replies=3"].startswith("[id=r1 replies=3] "))
+        self.assertNotIn("replies=", by_id["[id=m_plain"])
+        self.assertNotIn("replies=", by_id["[id=s1"])
+        self.assertNotIn("replies=0", "\n".join(lines))
+
+        self.backend.thread_reply_counts.reset_mock()
+        found = self.c.tools_call({"name": "larkx_messages", "args": {
+            "chat": "g1", "ids": ["r1"], "thread_reply_count": True,
+        }})["text"]
+        self.backend.thread_reply_counts.assert_called_once_with(["r1"])
+        self.assertTrue(found.startswith("[id=r1 replies=3] "))
+
+        self.backend.thread_reply_counts.reset_mock()
+        plain = self.c.tools_call({"name": "larkx_messages", "args": {
+            "chat": "g1", "thread_reply_count": False,
+        }})["text"]
+        self.backend.thread_reply_counts.assert_not_called()
+        self.assertNotIn("replies=", plain)
 
     def test_larkx_chat_info_combines_local_and_remote_metadata(self):
         self.sign_in()

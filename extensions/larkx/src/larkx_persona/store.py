@@ -335,14 +335,14 @@ class Store:
         return [_message(r) for r in reversed(rows)]
 
     def read_boundary_at(self, chat, read_position):
-        """Activity time of the newest cached main-chat message at or before read_position, or None when there is
-        no such cached message (or it has no timestamp)."""
+        """Activity time of the cached main-chat message exactly at read_position, or None when that message is
+        not cached (or it has no timestamp). An older cached message is never a boundary for newer messages."""
         read_position = max(0, int(read_position or 0))
         if read_position <= 0:
             return None
         row = self._one(
-            "SELECT at FROM messages WHERE chat = ? AND position > 0 AND position <= ?"
-            " ORDER BY position DESC, at DESC, seq DESC LIMIT 1", chat, read_position)
+            "SELECT at FROM messages WHERE chat = ? AND position = ?"
+            " ORDER BY at DESC, seq DESC LIMIT 1", chat, read_position)
         if row is None:
             return None
         try:
@@ -356,10 +356,10 @@ class Store:
 
         With a known read position, main-chat messages after it count. Topic replies all share one non-positive
         position (see inbox_topics), so the main-chat read position cannot order them: they count when their
-        activity time (at) is newer than the newest cached main-chat message at or before read_position. When
-        that boundary is not cached, the newest max(unread, 0) topic replies count instead while unread is
-        positive. Without any read position, unread activity is the newest max(unread, 0) non-system messages by
-        activity time, topic replies included."""
+        activity time (at) is newer than the cached main-chat message at read_position. When that exact boundary
+        is not cached, the newest max(unread, 0) topic replies count instead while unread is positive. Without
+        any read position, unread activity is the newest max(unread, 0) non-system messages by activity time,
+        topic replies included."""
         read_position = max(0, int(read_position or 0))
         unread = max(0, int(unread or 0))
         limit = max(1, int(limit or 1))
