@@ -5,6 +5,10 @@
 - Render Feishu rich-text `POST` messages in Persona Messages with structured parts: headings, paragraphs, lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in their original order. The plain `text` field for copy and notifications is unchanged.
 - Persist parsed parts in a new additive `messages.parts` column (`'[]'` for existing rows) and fall back to the previous plain-text parts for unknown, malformed, too-deep or over-limit rich text.
 
+## 0.24.1 - 2026-12-29
+
+- Restrict thread-page media refs to pictures and static stickers: file and voice entries are description-only (name, size, mime, duration) and a video keeps only its cover `thumb`, matching the connector thread-media contract (archive media refs are unchanged).
+
 ## 0.24.0 - 2026-12-29
 
 - Keep the resource key and Feishu metadata (name, size, MIME, duration and video cover) for inbound `FILE`, `AUDIO` and `MEDIA` messages in `normalize()`; pictures, stickers and rich-text post images are unchanged.
