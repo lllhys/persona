@@ -1,5 +1,12 @@
 # larkx changelog
 
+## 0.15.0 - 2026-12-29
+
+- Extend `larkx_messages` with `ids` (1–50 specific message ids of that chat; missing ones are fetched from Feishu and stored), `unread: true` (only the chat's unread non-system messages, using its synced read position or unread count) and `thread_reply_count: true` (adds `replies=N` to topic roots, omitted when the lookup fails).
+- Add read-only `larkx_chat_info` (name, kind, member count, mute state, unread count and last position) and `larkx_doc_titles` (up to 20 links and their titles via `docs.PullDocByURLsRequest`).
+- Add an optional `q` filter to `larkx_members` for a case-insensitive member-name substring.
+- Resolve `items.doc_title` through the batch document-title lookup first, falling back to document search.
+
 ## 0.14.2 - 2026-12-29
 
 - Offer the signed-in account for ordinary Lark CLI Inbox replies when Feishu confirms the exact conversation. The sender hint explains that the reply posts as a new message. Threads and unverified destinations stay unavailable.

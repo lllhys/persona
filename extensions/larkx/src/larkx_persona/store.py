@@ -332,6 +332,24 @@ class Store:
         rows = self._all("SELECT * FROM messages WHERE %s ORDER BY position DESC, at DESC, seq DESC LIMIT ?" % where, *args, limit)
         return [_message(r) for r in reversed(rows)]
 
+    def unread_messages(self, chat, read_position, unread, limit):
+        """Up to limit newest unread non-system messages of chat, oldest first. With a known read position, every
+        message after it counts; without one, the newest max(unread, 0) messages do."""
+        read_position = max(0, int(read_position or 0))
+        unread = max(0, int(unread or 0))
+        limit = max(1, int(limit or 1))
+        if read_position > 0:
+            rows = self._all(
+                "SELECT * FROM messages WHERE chat = ? AND position > ? AND type != 'SYSTEM'"
+                " ORDER BY position DESC, at DESC, seq DESC LIMIT ?", chat, read_position, limit)
+        elif unread > 0:
+            rows = self._all(
+                "SELECT * FROM messages WHERE chat = ? AND type != 'SYSTEM'"
+                " ORDER BY position DESC, at DESC, seq DESC LIMIT ?", chat, min(unread, limit))
+        else:
+            return []
+        return [_message(r) for r in reversed(rows)]
+
     def inbox_topics(self, chat, since, limit):
         """Recent group messages partitioned by topic, with the empty key for chat-level traffic."""
         # Ranked by time, not position: every reply inside a topic shares one non-positive position.
