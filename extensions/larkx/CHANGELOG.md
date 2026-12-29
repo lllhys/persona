@@ -1,11 +1,14 @@
 # larkx changelog
 
-## 0.18.0 - 2026-12-29
+## 0.19.0 - 2026-12-29
 
 - Extend `larkx_messages` with `ids` (1–50 specific message ids of that chat; missing ones are fetched from Feishu and stored), `unread: true` (only the chat's unread non-system messages, using its synced read position or unread count) and `thread_reply_count: true` (adds `replies=N` to topic roots, omitted when the lookup fails).
 - Add read-only `larkx_chat_info` (name, kind, member count, mute state, unread count and last position) and `larkx_doc_titles` (up to 20 links and their titles via `docs.PullDocByURLsRequest`).
 - Add an optional `q` filter to `larkx_members` for a case-insensitive member-name substring.
 - Resolve `items.doc_title` through the batch document-title lookup first, falling back to document search.
+
+## 0.18.0 - 2026-12-29
+
 - Declare an explicit `agent_tools` allowlist so coding Agents can use 12 read-only Feishu tools: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`. Write actions and `larkx_read_state` are excluded, and no wildcard is used.
 
 ## 0.17.0 - 2026-12-29
