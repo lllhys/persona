@@ -5,6 +5,10 @@
 - Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
 - Feed calendar items into `connector.items.list` under the stable kind `events`: busy occurrences from yesterday through 8 days ahead and the latest 30 occurrences from the 90 days behind that. Every occurrence keeps the same `(kind, id)` as it ages. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
 
+## 0.19.1 - 2026-12-29
+
+- Report the original topic root for guest requests inside a private chat topic when the root is stored in that chat. This lets the owner continue the same conversation after a visitor follows up. Main-stream quotes keep their own request IDs.
+
 ## 0.19.0 - 2026-12-29
 
 - Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
