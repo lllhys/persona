@@ -6,6 +6,8 @@
 - Add read-only `larkx_chat_info` (name, kind, member count, mute state, unread count and last position) and `larkx_doc_titles` (up to 20 links and their titles via `docs.PullDocByURLsRequest`).
 - Add an optional `q` filter to `larkx_members` for a case-insensitive member-name substring.
 - Resolve `items.doc_title` through the batch document-title lookup first, falling back to document search.
+- Add the read-only `larkx_pinned` tool to list a chat's pinned messages, newest first, with each message's id, sender, time and text.
+- Add confirmed `larkx_pin` and `larkx_unpin` actions for known messages in a chat. Unpinning looks up the pin id by message id before deleting it; the connector rejects unknown, cross-chat, system, recalled and deleted targets and keeps the same `request_id` idempotent.
 
 ## 0.15.1 - 2026-12-29
 
