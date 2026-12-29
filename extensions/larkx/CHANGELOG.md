@@ -1,10 +1,13 @@
 # larkx changelog
 
-## 0.20.0 - 2026-12-29
+## 0.21.0 - 2026-12-29
 
 - Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
 - Feed calendar items into `connector.items.list` under the stable kind `events`: busy occurrences from yesterday through 8 days ahead and the latest 30 occurrences from the 90 days behind that. Every occurrence keeps the same `(kind, id)` as it ages. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
 - Date-only `start`/`end` values and displayed times follow the hub's current time zone (`hub.timezone`, refreshed via `hub.context` at each calendar operation, falling back to local time); knowledge-base calendar items now also persist changed end times, calendars and links.
+
+## 0.20.0 - 2026-12-29
+
 - Add an optional boolean `reply_in_thread` to `larkx_send`. Omitting it keeps today's native topic reply behavior; `false` sends a quoted reply in the main chat stream instead, with `image` and `file` following the same placement. Non-boolean values are rejected as `invalid_params`.
 
 ## 0.19.1 - 2026-12-29
