@@ -32,7 +32,7 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - The allowlist is explicit with no wildcard. Write actions and `larkx_read_state` (per-user read receipts) stay assistant-only, and tools added later are not exposed automatically.
 - **Message pinning (0.16.0).**
   - Adds the read-only `larkx_pinned` tool to list a chat's pinned messages newest first, and the confirmed `larkx_pin` / `larkx_unpin` actions for a known message in that chat.
-- **Inbound files, voice messages and videos (0.20.0).**
+- **Inbound files, voice messages and videos (0.21.0).**
   - Incoming `FILE`, `AUDIO` (voice) and `MEDIA` (video) messages keep their resource key and Feishu metadata (name, size, MIME, duration and video cover) instead of only a name. `connector.thread.media` and `connector.archive.media` serve them through the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, with MIME sniffed from the bytes when the download header is generic. A video's thread entry carries only its cover as `thumb` (not `ref`), so the Inbox shows the cover rather than loading the video as a picture. Resource keys and bytes are never logged or put into message text parts.
   - Persona Messages draws these messages as `file`, `audio` and `video` parts pointing at `messages/<id>/media/<index>` (file name/size/extension, audio and video duration, video poster when a cover exists). The media route serves non-image bytes with their MIME rather than refusing them; `?cover=1` serves a video's cover picture. Images, stickers and rich-text post pictures are unchanged.
 
