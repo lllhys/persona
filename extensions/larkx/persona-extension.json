@@ -37,7 +37,7 @@
         "id": "larkx",
         "name": "飞书",
         "icon": "chat",
-        "capabilities": ["send", "attachments", "reactions", "documents"],
+        "capabilities": ["send", "attachments", "attachment_replies", "reactions", "documents"],
         "links": [
           {
             "hosts": ["*.feishu.cn", "*.larkoffice.com", "*.larksuite.com"],
