@@ -5,6 +5,8 @@
 - Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
 - Feed calendar items into `connector.items.list` under the stable kind `events`: busy occurrences from yesterday through 8 days ahead and the latest 30 occurrences from the 90 days behind that. Every occurrence keeps the same `(kind, id)` as it ages. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
 - Date-only `start`/`end` values and displayed times follow the hub's current time zone (`hub.timezone`, refreshed via `hub.context` at each calendar operation, falling back to local time); knowledge-base calendar items now also persist changed end times, calendars and links.
+- Add explicit `at_all: true` to group and topic-group `larkx_send` and `larkx_edit` actions. It emits one native everyone AT node alongside named mentions, is refused for direct or unverified destinations, and leaves literal `@所有人` / `@All` text inert unless explicitly enabled.
+- Show a prominent Chinese/English/Japanese all-member notification warning on send and edit confirmation cards, and document the opt-in and same-source `/agent` boundary in the assistant guide.
 
 ## 0.22.0 - 2026-12-29
 
@@ -41,7 +43,6 @@
 ## 0.18.0 - 2026-12-29
 
 - Declare an explicit `agent_tools` allowlist so coding Agents can use 12 read-only Feishu tools: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`. Write actions and `larkx_read_state` are excluded, and no wildcard is used.
-
 ## 0.17.0 - 2026-12-29
 
 - Add the confirmed `larkx_forward` action to forward one known Feishu message as the signed-in user into 1 to 5 distinct known target chats (`chat`, `message_id`, `to`) after phone confirmation. The confirmation card shows the source sender, text excerpt and every target chat's title and id. The result reports each new message id and names rejected or uncertain targets; an uncertain target is never retried, and when every target is certainly rejected the request id is released for a later retry.
