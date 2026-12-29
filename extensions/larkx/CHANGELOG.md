@@ -6,6 +6,10 @@
 - Mark recalled rows in `larkx_messages` and `larkx_context` lines with `recalled=true` metadata and in thread pages with `recalled: true`. When `keep_recalled_messages` is off, media downloads for recalled messages are refused. Existing filters that skip recalled messages for triggers, forwarding and editing are unchanged.
 - Add `keep_recalled_messages` (advanced, default `false`) with English, Simplified Chinese and Japanese labels, and document it in the README.
 
+## 0.15.1 - 2026-12-29
+
+- Omit Feishu's `Typing` pseudo-reaction from reaction counts and the signed-in user's own reaction keys, so it never appears as an emoji reaction in message lists, context or emotion results.
+
 ## 0.15.0 - 2026-12-29
 
 - Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
