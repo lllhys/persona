@@ -25,6 +25,35 @@ export interface InboxMessagePartGroup {
   readonly parts: Record<string, Object>[];
 }
 
+export interface InboxInlineMarkStyle {
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly underline: boolean;
+  readonly strike: boolean;
+  readonly code: boolean;
+}
+
+/** Nesting steps for a list item's indentation, clamped to the parser's supported level. */
+export function inboxListIndentSteps(level: number): number {
+  if (!Number.isFinite(level) || level <= 0) return 0;
+  return Math.min(INBOX_MAX_LIST_LEVEL, Math.floor(level));
+}
+
+/** The five documented inline marks of a messaging Part (docs/extensions/extension-messaging.md). */
+export function inboxInlineMarkStyle(part: Record<string, Object>): InboxInlineMarkStyle {
+  const raw = part['marks'];
+  const marks: string[] = Array.isArray(raw)
+    ? (raw as Object[]).filter((mark: Object): boolean => typeof mark === 'string').map((mark: Object): string => mark as string)
+    : [];
+  return {
+    bold: marks.includes('bold'),
+    italic: marks.includes('italic'),
+    underline: marks.includes('underline'),
+    strike: marks.includes('strike'),
+    code: marks.includes('code')
+  };
+}
+
 interface InboxPartListInfo {
   readonly ordered: boolean;
   readonly level: number;
@@ -54,6 +83,8 @@ interface InboxOutputEntry {
   readonly block: string;
   readonly list: InboxPartListInfo | null;
   readonly parts: Record<string, Object>[];
+  /** A blockless part drawn between parts of one list item does not break that item's list numbering. */
+  readonly insideListItem: boolean;
 }
 
 function wireText(value: Record<string, Object>, key: string, fallback: string = ''): string {
@@ -101,6 +132,7 @@ export function groupInboxMessageParts(parts: readonly Record<string, Object>[])
   const drafts: InboxPartDraft[] = [];
   const draftOf: number[] = [];
   const pending: boolean[] = [];
+  const itemDraftById: Map<string, number> = new Map<string, number>();
   let openDraft: number = -1;
 
   for (let index = 0; index < parts.length; index++) {
@@ -124,9 +156,13 @@ export function groupInboxMessageParts(parts: readonly Record<string, Object>[])
       const itemId = blockId || ('auto:' + String(index));
       if (openDraft >= 0 && drafts[openDraft].block === 'list_item' && drafts[openDraft].itemId === itemId) {
         draftIndex = openDraft;
+      } else if (blockId && itemDraftById.has(blockId)) {
+        // A blockless part (such as an inline picture) may interrupt an item without starting a new one.
+        draftIndex = itemDraftById.get(blockId) as number;
       } else {
         draftIndex = drafts.length;
         drafts.push({ block, blockId, itemId, list: partList(part) });
+        if (blockId) itemDraftById.set(blockId, draftIndex);
       }
     } else {
       if (openDraft >= 0 && drafts[openDraft].block === block) {
@@ -179,22 +215,31 @@ export function groupInboxMessageParts(parts: readonly Record<string, Object>[])
     if (target >= 0) entriesByDraft[target].push({ index, part: parts[index] });
   }
 
+  const listSpans: { first: number; last: number }[] = [];
   const outputs: InboxOutputEntry[] = [];
   for (let draftIndex = 0; draftIndex < drafts.length; draftIndex++) {
     const entries = entriesByDraft[draftIndex];
     if (!entries.length) continue;
     entries.sort((a: IndexedPart, b: IndexedPart) => a.index - b.index);
     const draft = drafts[draftIndex];
+    if (draft.block === 'list_item' && entries.length > 1) {
+      listSpans.push({ first: entries[0].index, last: entries[entries.length - 1].index });
+    }
     outputs.push({
       firstIndex: entries[0].index,
       block: draft.block,
       list: draft.block === 'list_item' ? draft.list : null,
-      parts: entries.map((entry: IndexedPart) => entry.part)
+      parts: entries.map((entry: IndexedPart) => entry.part),
+      insideListItem: false
     });
   }
   for (let index = 0; index < parts.length; index++) {
     if (!pending[index] && draftOf[index] < 0) {
-      outputs.push({ firstIndex: index, block: '', list: null, parts: [parts[index]] });
+      let insideListItem = false;
+      for (const span of listSpans) {
+        if (span.first < index && index < span.last) insideListItem = true;
+      }
+      outputs.push({ firstIndex: index, block: '', list: null, parts: [parts[index]], insideListItem });
     }
   }
   outputs.sort((a: InboxOutputEntry, b: InboxOutputEntry) => a.firstIndex - b.firstIndex);
@@ -203,7 +248,7 @@ export function groupInboxMessageParts(parts: readonly Record<string, Object>[])
   const runs: InboxListRun[] = [];
   for (const output of outputs) {
     if (output.block !== 'list_item' || !output.list) {
-      runs.length = 0;
+      if (!output.insideListItem) runs.length = 0;
       groups.push({
         block: output.block,
         marker: output.block === 'quote' ? '› ' : '',

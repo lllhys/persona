@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupInboxMessageParts } from '../entry/src/main/ets/core/InboxMessageParts.ts';
+import { groupInboxMessageParts, inboxInlineMarkStyle, inboxListIndentSteps } from '../entry/src/main/ets/core/InboxMessageParts.ts';
 
 const text = (value, fields = {}) => ({ kind: 'text', text: value, ...fields });
 const mention = (value, fields = {}) => ({ kind: 'mention', text: value, user_id: 'u1', ...fields });
@@ -137,4 +137,39 @@ test('inline parts without a block join the block around them; blocks without bl
   ]);
   assert.deepEqual(merged.map((group) => group.marker), ['1. ', '2. ', '', '']);
   assert.deepEqual(merged.map((group) => group.parts.length), [1, 1, 2, 1]);
+});
+
+test('a blockless picture inside an ordered item keeps one marker and the list numbering', () => {
+  const item = (id) => ({ block: 'list_item', block_id: id, list: { ordered: true, level: 0 } });
+  const groups = groupInboxMessageParts([
+    text('before ', item('i1')),
+    { kind: 'image', media: 'messages/m1/media/0' },
+    text('after', item('i1')),
+    { kind: 'image', media: 'messages/m1/media/1' },
+    text(' again', item('i1')),
+    text('second', item('i2')),
+  ]);
+  assert.deepEqual(groups.map((group) => group.marker), ['1. ', '', '', '2. ']);
+  assert.deepEqual(groups[0].parts.map((part) => part.text), ['before ', 'after', ' again']);
+  assert.equal(groups.filter((group) => group.marker === '1. ').length, 1);
+});
+
+test('inline marks expose bold, italic, underline, strike and inline code', () => {
+  assert.deepEqual(inboxInlineMarkStyle(text('x', { marks: ['bold', 'italic', 'underline', 'strike', 'code'] })), {
+    bold: true, italic: true, underline: true, strike: true, code: true
+  });
+  assert.deepEqual(inboxInlineMarkStyle(text('plain')), {
+    bold: false, italic: false, underline: false, strike: false, code: false
+  });
+  assert.deepEqual(inboxInlineMarkStyle({ kind: 'text', text: 'odd', marks: ['unknown', 1] }), {
+    bold: false, italic: false, underline: false, strike: false, code: false
+  });
+});
+
+test('list item indentation steps follow nesting level within the parser limit', () => {
+  assert.equal(inboxListIndentSteps(0), 0);
+  assert.equal(inboxListIndentSteps(1), 1);
+  assert.equal(inboxListIndentSteps(3.9), 3);
+  assert.equal(inboxListIndentSteps(-2), 0);
+  assert.equal(inboxListIndentSteps(99), 8);
 });

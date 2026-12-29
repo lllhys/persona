@@ -931,6 +931,7 @@ def _post_parts(rich, title):
             list_info = {"ordered": ordered, "level": level}
             if ordered and start is not None and start >= 0 and start != 1:
                 list_info["start"] = start
+            preceding_item = None
             for child in children:
                 child_el = dictionary.get(child)
                 if isinstance(child_el, dict) and child_el.get("tag") == _LIST_ITEM:
@@ -949,7 +950,13 @@ def _post_parts(rich, title):
                                      if isinstance(item_children, list) else [])
                     for grandchild in item_children:
                         walk(grandchild, item_ctx, item_marks, depth + 1)
+                    preceding_item = (item_ctx, item_marks)
+                elif (preceding_item is not None and isinstance(child_el, dict)
+                      and child_el.get("tag") in (_LIST, _ORDERED_LIST)):
+                    # Feishu may nest a sub-list as a sibling of the item (OL > LI, OL, LI): keep it under that item.
+                    walk(child, preceding_item[0], preceding_item[1], depth + 1)
                 else:
+                    preceding_item = None
                     walk(child, ctx, marks, depth + 1)
             return
         if tag == _LIST_ITEM:
@@ -966,6 +973,10 @@ def _post_parts(rich, title):
                 target = make_ctx("quote")
             elif ctx and ctx.get("block") == "list_item":
                 target = ctx
+                # A list item can hold several paragraphs; keep their boundary inside the same item.
+                if target.get("paragraph"):
+                    add_text("\n", target, frozenset())
+                target["paragraph"] = True
             else:
                 reset_top()
                 target = make_ctx("paragraph")

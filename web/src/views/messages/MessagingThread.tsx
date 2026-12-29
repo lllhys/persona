@@ -28,6 +28,7 @@ import {
   shouldInvalidateMessagingSenders,
   useMessagingSenders,
 } from "../inbox/outbound-senders";
+import { groupMessageParts, type MessagingPartGroup } from "./message-parts";
 
 function newClientId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -360,11 +361,7 @@ function MessageRow({
           {m.recalled && (!m.parts || !m.parts.length) ? (
             <span className="italic text-ink-3">{t("messages.recalled")}</span>
           ) : m.parts?.length ? (
-            <div className="flex flex-col gap-1.5">
-              {m.parts.map((part, idx) => (
-                <PartView key={idx} part={part} sourceId={sourceId} account={account} />
-              ))}
-            </div>
+            <MessageParts parts={m.parts} sourceId={sourceId} account={account} />
           ) : (
             <span className="whitespace-pre-wrap">{m.text}</span>
           )}
@@ -390,6 +387,111 @@ function MessageRow({
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The body of a structured message: grouped blocks (paragraphs, list items, quotes) and standalone parts. */
+export function MessageParts({
+  parts,
+  sourceId,
+  account,
+}: {
+  parts: MessagingPart[];
+  sourceId: string;
+  account?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {groupMessageParts(parts).map((group, idx) =>
+        group.block ? (
+          <GroupedPartBlock key={idx} group={group} />
+        ) : (
+          <PartView key={idx} part={group.parts[0]} sourceId={sourceId} account={account} />
+        ),
+      )}
+    </div>
+  );
+}
+
+const LIST_INDENT_CLASSES = ["", "pl-4", "pl-8", "pl-12", "pl-16", "pl-20", "pl-24", "pl-28", "pl-32"];
+
+function listIndentClass(level: number): string {
+  return LIST_INDENT_CLASSES[Math.min(level, LIST_INDENT_CLASSES.length - 1)] ?? "";
+}
+
+function blockClass(block: string): string {
+  switch (block) {
+    case "heading1":
+      return "text-card-title font-semibold";
+    case "heading2":
+      return "text-sm font-semibold";
+    case "heading3":
+      return "text-tree-row font-semibold";
+    case "quote":
+      return "text-ink-2";
+    default:
+      return "";
+  }
+}
+
+function markClass(part: MessagingPart): string {
+  const marks = (part as { marks?: readonly string[] }).marks ?? [];
+  return cx(
+    marks.includes("bold") && "font-semibold",
+    marks.includes("italic") && "italic",
+    marks.includes("underline") && "underline",
+    marks.includes("strike") && "line-through",
+    marks.includes("code") && "font-mono text-meta",
+  );
+}
+
+function InlinePart({ part }: { part: MessagingPart }) {
+  const marks = markClass(part);
+  switch (part.kind) {
+    case "text": {
+      const safe = part.url ? safeWebURL(part.url) : undefined;
+      if (safe) {
+        return (
+          <a href={safe} target="_blank" rel="noreferrer" className={cx("text-accent underline", marks)}>
+            {part.text}
+          </a>
+        );
+      }
+      return <span className={marks}>{part.text}</span>;
+    }
+    case "link": {
+      const safe = safeWebURL(part.url);
+      return safe ? (
+        <a href={safe} target="_blank" rel="noreferrer" className={cx("text-accent underline", marks)}>
+          {part.text || part.url}
+        </a>
+      ) : (
+        <span className={marks}>{part.text || part.url}</span>
+      );
+    }
+    case "mention":
+      return <span className={cx("font-medium text-accent", marks)}>{part.text}</span>;
+    case "emoji":
+      return <span className={marks}>{part.text}</span>;
+    default:
+      return <span className={marks}>{"text" in part && part.text ? part.text : ""}</span>;
+  }
+}
+
+function GroupedPartBlock({ group }: { group: MessagingPartGroup }) {
+  return (
+    <div
+      data-message-block={group.block}
+      data-message-level={group.level}
+      className={cx("min-w-0", blockClass(group.block), group.block === "list_item" && listIndentClass(group.level))}
+    >
+      <span className="whitespace-pre-wrap">
+        {group.marker && <span className="tabular-nums text-ink-3">{group.marker}</span>}
+        {group.parts.map((part, idx) => (
+          <InlinePart key={idx} part={part} />
+        ))}
+      </span>
     </div>
   );
 }

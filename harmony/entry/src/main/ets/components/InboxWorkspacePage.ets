@@ -75,7 +75,7 @@ import {
 } from '../core/InboxBulkRetry';
 import { InboxHandoffDestinationPicker } from './InboxHandoffDestinationPicker';
 import type { InboxFolderMoveMode, InboxFolderTreeNode } from '../core/InboxFolders';
-import { groupInboxMessageParts } from '../core/InboxMessageParts';
+import { groupInboxMessageParts, inboxInlineMarkStyle, inboxListIndentSteps } from '../core/InboxMessageParts';
 import type { InboxMessagePartGroup } from '../core/InboxMessageParts';
 import {
   INBOX_FOLDER_UNFILED,
@@ -277,8 +277,18 @@ export struct InboxMessageParts {
     return prefix + Wire.text(part, 'text');
   }
 
-  private partWeight(part: Record<string, Object>): FontWeight { return Wire.strings(part, 'marks').includes('bold') ? FontWeight.Bold : FontWeight.Normal; }
-  private partStyle(part: Record<string, Object>): FontStyle { return Wire.strings(part, 'marks').includes('italic') ? FontStyle.Italic : FontStyle.Normal; }
+  private partWeight(part: Record<string, Object>): FontWeight { return inboxInlineMarkStyle(part).bold ? FontWeight.Bold : FontWeight.Normal; }
+  private partStyle(part: Record<string, Object>): FontStyle { return inboxInlineMarkStyle(part).italic ? FontStyle.Italic : FontStyle.Normal; }
+  private partCode(part: Record<string, Object>): boolean { return inboxInlineMarkStyle(part).code; }
+  private partDecoration(part: Record<string, Object>, link: boolean): TextDecorationType {
+    const marks = inboxInlineMarkStyle(part);
+    if (marks.strike) return TextDecorationType.LineThrough;
+    if (link || marks.underline) return TextDecorationType.Underline;
+    return TextDecorationType.None;
+  }
+  private codeFontSize(): number {
+    return Math.round(Tokens.typeSize('bodyReading', nativeEnvironment.isCompactSlab) * Tokens.inlineCodeScale);
+  }
 
   private inlineText(part: Record<string, Object>): string {
     const kind = Wire.text(part, 'kind');
@@ -293,13 +303,28 @@ export struct InboxMessageParts {
 
   @Builder inlineSpan(part: Record<string, Object>) {
     if (this.inlineUrl(part)) {
-      Span(this.inlineText(part))
-        .fontColor($r('sys.color.font_emphasize'))
-        .decoration({ type: TextDecorationType.Underline, color: $r('sys.color.font_emphasize') })
+      if (this.partCode(part)) {
+        Span(this.inlineText(part)).fontFamily('monospace').fontSize(this.codeFontSize())
+          .fontColor($r('sys.color.font_emphasize'))
+          .decoration({ type: this.partDecoration(part, true), color: $r('sys.color.font_emphasize') })
+          .fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
+          .onClick(() => this.onLink(this.inlineUrl(part)))
+      } else {
+        Span(this.inlineText(part))
+          .fontColor($r('sys.color.font_emphasize'))
+          .decoration({ type: this.partDecoration(part, true), color: $r('sys.color.font_emphasize') })
+          .fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
+          .onClick(() => this.onLink(this.inlineUrl(part)))
+      }
+    } else if (this.partCode(part)) {
+      Span(this.inlineText(part)).fontFamily('monospace').fontSize(this.codeFontSize())
+        .fontColor(Colors.inlineCode)
+        .decoration({ type: this.partDecoration(part, false), color: Colors.inlineCode })
         .fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
-        .onClick(() => this.onLink(this.inlineUrl(part)))
     } else {
-      Span(this.inlineText(part)).fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
+      Span(this.inlineText(part))
+        .decoration({ type: this.partDecoration(part, false), color: $r('sys.color.font_primary') })
+        .fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
     }
   }
 
@@ -313,6 +338,7 @@ export struct InboxMessageParts {
       .minFontScale(Tokens.typeMinScale('bodyReading')).maxFontScale(Tokens.typeMaxScale('bodyReading'))
       .fontColor($r('sys.color.font_primary')).wordBreak(WordBreak.BREAK_WORD)
       .copyOption(CopyOptions.LocalDevice).width('100%')
+      .padding({ left: inboxListIndentSteps(group.level) * Tokens.spaceM })
   }
 
   @Builder part(part: Record<string, Object>) {

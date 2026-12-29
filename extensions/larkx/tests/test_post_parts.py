@@ -137,6 +137,38 @@ class PostPartsTest(unittest.TestCase):
         self.assertIn({"kind": "divider"}, parts)
         self.assertTrue(any(part.get("text") == "**md**" and part.get("block") == "paragraph" for part in parts))
 
+    def test_list_item_paragraphs_keep_their_break(self):
+        nodes = {
+            "ol": node(27, children=("li",)),
+            "li": node(28, children=("p1", "p2")),
+            "p1": node(3, children=("t1",)),
+            "t1": node(1, "first"),
+            "p2": node(3, children=("t2",)),
+            "t2": node(1, "second"),
+        }
+        parts = post_parts(tree(["ol"], nodes))
+        items = [part for part in parts if part.get("block") == "list_item"]
+        self.assertEqual(len({part["block_id"] for part in items}), 1)
+        self.assertEqual("".join(part["text"] for part in items), "first\nsecond")
+        self.assertEqual(items[0]["list"], {"ordered": True, "level": 0})
+
+    def test_sibling_nested_list_belongs_to_preceding_item(self):
+        nodes = {
+            "ol": node(27, children=("li1", "sub", "li2")),
+            "li1": node(28, "one"),
+            "sub": node(27, fields=((2, 2),), children=("sub_li",)),
+            "sub_li": node(28, "nested"),
+            "li2": node(28, "two"),
+        }
+        parts = post_parts(tree(["ol"], nodes))
+        one = next(part for part in parts if part.get("text") == "one")
+        nested = next(part for part in parts if part.get("text") == "nested")
+        two = next(part for part in parts if part.get("text") == "two")
+        self.assertEqual(one["list"], {"ordered": True, "level": 0})
+        self.assertEqual(nested["list"], {"ordered": True, "level": 1, "start": 2})
+        self.assertEqual(two["list"], {"ordered": True, "level": 0})
+        self.assertNotEqual(nested["block_id"], one["block_id"])
+
     def test_mentions_all_unknown_and_unsafe_links_degrade_safely(self):
         nodes = {
             "p": node(3, children=("all", "bad", "v")),
