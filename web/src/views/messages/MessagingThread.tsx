@@ -2,7 +2,7 @@
 // Loaded lazily by Messages.tsx when opening `/messages/source/<sourceId>/<conversationId>`.
 // Minimal-profile sources (GET status, GET conversations, GET conversations/{id}/messages) work read-only with zero
 // invalid optional requests; sources declaring `send` and `read` gain message sending and read reporting.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { cloneElement, useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { t } from "../../i18n";
 import { ApiError, errorText } from "../../lib/api";
 import type { MessagingMessage, MessagingPart } from "../../lib/extension-wire";
@@ -361,7 +361,11 @@ function MessageRow({
           {m.recalled && (!m.parts || !m.parts.length) ? (
             <span className="italic text-ink-3">{t("messages.recalled")}</span>
           ) : m.parts?.length ? (
-            <MessageParts parts={m.parts} sourceId={sourceId} account={account} />
+            <div className="flex flex-col gap-1.5">
+              {groupMessageParts(m.parts).map((group, idx) => (
+                <PartView key={idx} group={group} sourceId={sourceId} account={account} />
+              ))}
+            </div>
           ) : (
             <span className="whitespace-pre-wrap">{m.text}</span>
           )}
@@ -404,11 +408,7 @@ export function MessageParts({
   return (
     <div className="flex flex-col gap-1.5">
       {groupMessageParts(parts).map((group, idx) =>
-        group.block ? (
-          <GroupedPartBlock key={idx} group={group} />
-        ) : (
-          <PartView key={idx} part={group.parts[0]} sourceId={sourceId} account={account} />
-        ),
+        cloneElement(PartView({ group, sourceId, account }) as ReactElement, { key: idx }),
       )}
     </div>
   );
@@ -446,7 +446,35 @@ function markClass(part: MessagingPart): string {
   );
 }
 
-function InlinePart({ part }: { part: MessagingPart }) {
+function PartView({
+  part: single,
+  group,
+  sourceId,
+  account,
+}: {
+  part?: MessagingPart;
+  group?: MessagingPartGroup;
+  sourceId: string;
+  account?: string;
+}) {
+  if (group && group.block) {
+    return (
+      <div
+        data-message-block={group.block}
+        data-message-level={group.level}
+        className={cx("min-w-0", blockClass(group.block), group.block === "list_item" && listIndentClass(group.level))}
+      >
+        <span className="whitespace-pre-wrap">
+          {group.marker && <span className="tabular-nums text-ink-3">{group.marker}</span>}
+          {group.parts.map((part, idx) =>
+            cloneElement(PartView({ part, sourceId, account }) as ReactElement, { key: idx }),
+          )}
+        </span>
+      </div>
+    );
+  }
+  const part = group ? group.parts[0] : single;
+  if (!part) return null;
   const marks = markClass(part);
   switch (part.kind) {
     case "text": {
@@ -458,7 +486,7 @@ function InlinePart({ part }: { part: MessagingPart }) {
           </a>
         );
       }
-      return <span className={marks}>{part.text}</span>;
+      return <span className={cx("whitespace-pre-wrap", marks)}>{part.text}</span>;
     }
     case "link": {
       const safe = safeWebURL(part.url);
@@ -474,55 +502,6 @@ function InlinePart({ part }: { part: MessagingPart }) {
       return <span className={cx("font-medium text-accent", marks)}>{part.text}</span>;
     case "emoji":
       return <span className={marks}>{part.text}</span>;
-    default:
-      return <span className={marks}>{"text" in part && part.text ? part.text : ""}</span>;
-  }
-}
-
-function GroupedPartBlock({ group }: { group: MessagingPartGroup }) {
-  return (
-    <div
-      data-message-block={group.block}
-      data-message-level={group.level}
-      className={cx("min-w-0", blockClass(group.block), group.block === "list_item" && listIndentClass(group.level))}
-    >
-      <span className="whitespace-pre-wrap">
-        {group.marker && <span className="tabular-nums text-ink-3">{group.marker}</span>}
-        {group.parts.map((part, idx) => (
-          <InlinePart key={idx} part={part} />
-        ))}
-      </span>
-    </div>
-  );
-}
-
-function PartView({ part, sourceId, account }: { part: MessagingPart; sourceId: string; account?: string }) {
-  switch (part.kind) {
-    case "text": {
-      const safe = part.url ? safeWebURL(part.url) : undefined;
-      if (safe) {
-        return (
-          <a href={safe} target="_blank" rel="noreferrer" className="text-accent underline">
-            {part.text}
-          </a>
-        );
-      }
-      return <span className="whitespace-pre-wrap">{part.text}</span>;
-    }
-    case "link": {
-      const safe = safeWebURL(part.url);
-      return safe ? (
-        <a href={safe} target="_blank" rel="noreferrer" className="text-accent underline">
-          {part.text || part.url}
-        </a>
-      ) : (
-        <span>{part.text || part.url}</span>
-      );
-    }
-    case "mention":
-      return <span className="font-medium text-accent">{part.text}</span>;
-    case "emoji":
-      return <span>{part.text}</span>;
     case "image":
     case "sticker": {
       const src = messagingMediaUrl(sourceId, part.media, account);
