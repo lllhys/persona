@@ -1,5 +1,10 @@
 # larkx changelog
 
+## 0.15.0 - 2026-12-29
+
+- Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
+- Feed calendar items into `connector.items.list`: `kind: "events"` for busy events from yesterday through 8 days ahead and `kind: "meetings"` for the latest 30 meetings from the 90 days behind that. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
+
 ## 0.14.2 - 2026-12-29
 
 - Offer the signed-in account for ordinary Lark CLI Inbox replies when Feishu confirms the exact conversation. The sender hint explains that the reply posts as a new message. Threads and unverified destinations stay unavailable.

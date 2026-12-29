@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -27,8 +28,9 @@ from larkx_persona.connector import (  # noqa: E402
     _channel_routing,
     mention_request,
     normalize_retention_days,
+    rfc3339,
 )
-from larkx_persona.real import SendRejectedError, normalize  # noqa: E402
+from larkx_persona.real import RateLimitedError, SendRejectedError, normalize  # noqa: E402
 from larkx_persona.store import Store  # noqa: E402
 from larkx_persona.wire import RpcError  # noqa: E402
 
@@ -2311,6 +2313,222 @@ class ConnectorTest(unittest.TestCase):
         self.backend.restore_error = Expired()
         self.c._boot()
         self.assertIn("失效", self.c.status({})["error"])
+
+
+class CalendarTest(unittest.TestCase):
+    NOW = 1700000000
+    HOUR = 3600
+    DAY = 86400
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.backend = Backend()
+        self.hub = Hub()
+        self.c = Connector(self.backend, Store(os.path.join(self.dir.name, "x.db")), self.hub)
+        self.addCleanup(self.c.close)
+        self.c._signed_in = True
+        self.c._account_id = ME
+
+    def sample_events(self):
+        return [
+            {"id": "i1", "ref": "e1", "calendar_id": "cal1", "calendar": "Work", "title": "Sprint review",
+             "start": 1700003600, "end": 1700007200, "all_day": False,
+             "url": "https://calendar.example/event/e1"},
+            {"id": "i2", "ref": "e2", "calendar_id": "cal1", "calendar": "Work", "title": "One-on-one",
+             "start": 1700007200, "end": 1700010800, "all_day": True, "url": ""},
+        ]
+
+    def window_events(self):
+        now = self.NOW
+        return [
+            {"id": "e1", "title": "Standup", "calendar": "Work", "start": now - 1800, "end": now - 900,
+             "all_day": False, "url": "https://calendar.example/event/e1"},
+            {"id": "e2", "title": "Design review", "calendar": "Team", "start": now + 1800, "end": now + 3600,
+             "all_day": False, "url": ""},
+            {"id": "e3", "title": "Yesterday wrap", "calendar": "", "start": now - self.DAY,
+             "end": now - self.DAY + 600, "all_day": False, "url": ""},
+            {"id": "e4", "title": "Earlier meeting", "calendar": "Work", "start": now - self.DAY - 1, "end": 0,
+             "all_day": False, "url": ""},
+            {"id": "e5", "title": "Too late", "calendar": "Work", "start": now + 8 * self.DAY,
+             "end": now + 8 * self.DAY + 600, "all_day": False, "url": ""},
+            {"id": "e6", "title": "Oldest meeting", "calendar": "Team", "start": now - 90 * self.DAY,
+             "end": now - 90 * self.DAY + 600, "all_day": False, "url": ""},
+            {"id": "e7", "title": "Too old", "calendar": "Team", "start": now - 90 * self.DAY - 1,
+             "end": now - 90 * self.DAY, "all_day": False, "url": ""},
+        ]
+
+    def test_tool_formats_one_line_per_event_and_clamps_inputs(self):
+        backend_events = mock.Mock(return_value=self.sample_events())
+        self.backend.calendar_events = backend_events
+        out = self.c.tools_call({"name": "larkx_calendar_events", "args": {
+            "start": "2023-11-14T22:13:20Z", "end": "2023-11-15T04:00:00Z", "limit": 900}})["text"]
+        backend_events.assert_called_once_with(1700000000, 1700020800, 500)
+        lines = out.splitlines()
+        self.assertEqual(len(lines), 2)
+        fields = lines[0].split("\t")
+        self.assertEqual(fields[:2], ["i1", "Sprint review"])
+        self.assertEqual(datetime.fromisoformat(fields[2].replace("Z", "+00:00")).timestamp(), 1700003600)
+        self.assertEqual(datetime.fromisoformat(fields[3].replace("Z", "+00:00")).timestamp(), 1700007200)
+        self.assertEqual(fields[4:], ["Work", "https://calendar.example/event/e1"])
+        fields = lines[1].split("\t")
+        self.assertEqual(fields[:2], ["i2", "One-on-one"])
+        self.assertEqual(fields[2], datetime.fromtimestamp(1700007200).strftime("%Y-%m-%d"))
+        self.assertEqual(fields[3], datetime.fromtimestamp(1700010800).strftime("%Y-%m-%d"))
+        self.assertEqual(fields[4:], ["Work"])
+
+    def test_tool_defaults_days_clamps_and_date_only_is_local(self):
+        backend_events = mock.Mock(return_value=[])
+        self.backend.calendar_events = backend_events
+        start = "2026-01-01T00:00:00Z"
+        expected_start = int(datetime.fromisoformat("2026-01-01T00:00:00+00:00").timestamp())
+        self.assertEqual(self.c.tools_call({"name": "larkx_calendar_events", "args": {"start": start}})["text"],
+                         "No events in that window.")
+        backend_events.assert_called_once_with(expected_start, expected_start + 7 * self.DAY, 100)
+        for days, span in ((0, self.DAY), (3, 3 * self.DAY), (91, 90 * self.DAY), ("x", 7 * self.DAY)):
+            backend_events.reset_mock()
+            self.c.tools_call({"name": "larkx_calendar_events", "args": {"start": start, "days": days, "limit": 0}})
+            args = backend_events.call_args.args
+            self.assertEqual(args[1] - args[0], span)
+            self.assertEqual(args[2], 1)
+        backend_events.reset_mock()
+        self.c.tools_call({"name": "larkx_calendar_events", "args": {"start": "2026-01-01", "end": "2026-01-02"}})
+        self.assertEqual(backend_events.call_args.args[:2], (
+            int(datetime(2026, 1, 1).astimezone().timestamp()),
+            int(datetime(2026, 1, 2).astimezone().timestamp()),
+        ))
+
+    def test_tool_rejects_bad_dates_and_windows(self):
+        self.backend.calendar_events = mock.Mock(return_value=[])
+        cases = [
+            ({"start": "tomorrow"}, "start is not a date"),
+            ({"start": "2026-01-01", "end": "next week"}, "end is not a date"),
+            ({"start": "2026-01-02", "end": "2026-01-01"}, "end must be after start."),
+            ({"start": "2026-01-01T00:00:00Z", "end": "2026-01-01T00:00:00Z"}, "end must be after start."),
+        ]
+        for args, message in cases:
+            with self.subTest(args=args), self.assertRaises(RpcError) as ctx:
+                self.c.tools_call({"name": "larkx_calendar_events", "args": args})
+            self.assertEqual(ctx.exception.code, "invalid_params")
+            self.assertIn(message, ctx.exception.message)
+
+    def test_tool_signed_out_unsupported_and_backend_errors(self):
+        self.c._signed_in = False
+        with self.assertRaises(RpcError):
+            self.c.tools_call({"name": "larkx_calendar_events", "args": {}})
+        self.c._signed_in = True
+        with self.assertRaises(RpcError) as ctx:
+            self.c.tools_call({"name": "larkx_calendar_events", "args": {}})
+        self.assertEqual(ctx.exception.code, "unavailable")
+        for error, code in ((RateLimitedError("slow", 1000), "rate_limited"),
+                            (Expired(), "not_signed_in"),
+                            (RuntimeError("upstream down"), "unavailable")):
+            self.backend.calendar_events = mock.Mock(side_effect=error)
+            with self.subTest(error=type(error).__name__), self.assertRaises(RpcError) as ctx:
+                self.c.tools_call({"name": "larkx_calendar_events", "args": {}})
+            self.assertEqual(ctx.exception.code, code)
+
+    def test_items_list_adds_events_and_meetings_after_docs(self):
+        now = self.NOW
+        all_events = self.window_events()
+        calls = []
+
+        def calendar_events(start, end, limit=100, order="oldest"):
+            calls.append((start, end, limit, order))
+            window = sorted((e for e in all_events if start <= e["start"] < end), key=lambda e: e["start"])
+            if order == "newest":
+                window.reverse()
+            return window[:limit]
+
+        self.backend.calendar_events = calendar_events
+        self.backend.search_docs = mock.Mock(return_value={"hits": [
+            {"token": "tok1", "title": "Doc", "url": "https://team.example/doc", "update_at": now - 60,
+             "last_open_at": now - 30, "owner_id": ME},
+        ]})
+        with mock.patch.object(connector_mod.time, "time", return_value=now):
+            items = self.c.items_list({})["items"]
+        self.assertEqual(calls, [
+            (now - self.DAY, now + 8 * self.DAY, 200, "oldest"),
+            (now - self.DAY, now + 8 * self.DAY, 200, "newest"),
+            (now - 90 * self.DAY, now - self.DAY, 30, "newest"),
+        ])
+        self.assertEqual([(i["kind"], i["id"]) for i in items],
+                         [("docs", "tok1"), ("events", "e3"), ("events", "e1"), ("events", "e2"),
+                          ("meetings", "e4"), ("meetings", "e6")])
+        self.assertEqual(items[0]["canonical_key"], "feishu_doc:tok1")
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["e1"], {
+            "kind": "events", "id": "e1", "title": "Standup",
+            "url": "https://calendar.example/event/e1", "where": "Work",
+            "at": rfc3339(now - 1800), "end_at": rfc3339(now - 900),
+        })
+        self.assertNotIn("where", by_id["e3"])
+        self.assertNotIn("end_at", by_id["e4"])
+        self.assertEqual(by_id["e4"]["kind"], "meetings")
+        self.assertEqual(by_id["e4"]["where"], "Work")
+        self.assertEqual(by_id["e4"]["at"], rfc3339(now - self.DAY - 1))
+
+    def test_items_list_sanitizes_calendar_item_ids(self):
+        now = self.NOW
+        self.backend.calendar_events = mock.Mock(return_value=[
+            {"id": "i/1 2", "title": "Sprint", "calendar": "Work", "start": now + 60, "end": now + 120,
+             "all_day": False, "url": ""},
+        ])
+        with mock.patch.object(connector_mod.time, "time", return_value=now):
+            items = self.c.items_list({})["items"]
+        self.assertEqual([(i["kind"], i["id"]) for i in items], [("events", "i_1_2")])
+
+    def test_items_list_calendar_failure_keeps_docs_and_logs_only_type(self):
+        self.backend.search_docs = mock.Mock(return_value={"hits": [
+            {"token": "tok1", "title": "Doc", "url": "https://team.example/doc", "update_at": 1700000000},
+        ]})
+        self.backend.calendar_events = mock.Mock(side_effect=RuntimeError("secret cookie value"))
+        items = self.c.items_list({})["items"]
+        self.assertEqual([(i["kind"], i["id"]) for i in items], [("docs", "tok1")])
+        logs = "\n".join(self.hub.logs)
+        self.assertIn("listing calendar events failed: RuntimeError", logs)
+        self.assertIn("listing calendar meetings failed: RuntimeError", logs)
+        self.assertNotIn("secret cookie value", logs)
+
+    def test_items_list_one_calendar_window_failing_keeps_the_others(self):
+        now = self.NOW
+        events = self.window_events()
+        calls = []
+
+        def calendar_events(start, end, limit=100, order="oldest"):
+            calls.append(order)
+            if len(calls) == 2:
+                raise ValueError("private detail")
+            return sorted((e for e in events if start <= e["start"] < end),
+                          key=lambda e: e["start"], reverse=(order == "newest"))
+
+        self.backend.search_docs = mock.Mock(return_value={"hits": []})
+        self.backend.calendar_events = calendar_events
+        with mock.patch.object(connector_mod.time, "time", return_value=now):
+            items = self.c.items_list({})["items"]
+        self.assertEqual([(i["kind"], i["id"]) for i in items],
+                         [("events", "e3"), ("events", "e1"), ("events", "e2"), ("meetings", "e4"), ("meetings", "e6")])
+        logs = "\n".join(self.hub.logs)
+        self.assertIn("listing calendar events failed: ValueError", logs)
+        self.assertNotIn("private detail", logs)
+
+    def test_items_list_old_backend_without_order_or_calendar(self):
+        now = self.NOW
+        self.assertEqual(self.c.items_list({})["items"], [])
+        event = {"id": "e1", "title": "Standup", "calendar": "Work", "start": now - 60, "end": now + 60,
+                 "all_day": False, "url": ""}
+        calls = []
+
+        def calendar_events(start, end, limit=100):
+            calls.append((start, end, limit))
+            return [event]
+
+        self.backend.calendar_events = calendar_events
+        with mock.patch.object(connector_mod.time, "time", return_value=now):
+            items = self.c.items_list({})["items"]
+        self.assertEqual([(i["kind"], i["id"]) for i in items], [("events", "e1")])
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0][:2], (now - self.DAY, now + 8 * self.DAY))
 
 
 class NormalizeTest(unittest.TestCase):
