@@ -1,11 +1,14 @@
 # larkx changelog
 
+## 0.18.0 - 2026-12-29
+
+- Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
+- Feed calendar items into `connector.items.list` under the stable kind `events`: busy occurrences from yesterday through 8 days ahead and the latest 30 occurrences from the 90 days behind that. Every occurrence keeps the same `(kind, id)` as it ages. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
+
 ## 0.17.0 - 2026-12-29
 
 - Add the confirmed `larkx_forward` action to forward one known Feishu message as the signed-in user into 1 to 5 distinct known target chats (`chat`, `message_id`, `to`) after phone confirmation. The confirmation card shows the source sender, text excerpt and every target chat's title and id. The result reports each new message id and names rejected or uncertain targets; an uncertain target is never retried, and when every target is certainly rejected the request id is released for a later retry.
 - Recognize echoed copies of forwarded messages by their returned id or by chat and text, like hook forwards, so they stay the user's own messages and never trigger `/agent` or command hooks.
-- Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
-- Feed calendar items into `connector.items.list` under the stable kind `events`: busy occurrences from yesterday through 8 days ahead and the latest 30 occurrences from the 90 days behind that. Every occurrence keeps the same `(kind, id)` as it ages. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
 
 ## 0.16.0 - 2026-12-29
 
