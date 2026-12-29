@@ -2454,7 +2454,7 @@ class CalendarTest(unittest.TestCase):
         ])
         self.assertEqual([(i["kind"], i["id"]) for i in items],
                          [("docs", "tok1"), ("events", "e3"), ("events", "e1"), ("events", "e2"),
-                          ("meetings", "e4"), ("meetings", "e6")])
+                          ("events", "e4"), ("events", "e6")])
         self.assertEqual(items[0]["canonical_key"], "feishu_doc:tok1")
         by_id = {i["id"]: i for i in items}
         self.assertEqual(by_id["e1"], {
@@ -2464,7 +2464,7 @@ class CalendarTest(unittest.TestCase):
         })
         self.assertNotIn("where", by_id["e3"])
         self.assertNotIn("end_at", by_id["e4"])
-        self.assertEqual(by_id["e4"]["kind"], "meetings")
+        self.assertEqual(by_id["e4"]["kind"], "events")
         self.assertEqual(by_id["e4"]["where"], "Work")
         self.assertEqual(by_id["e4"]["at"], rfc3339(now - self.DAY - 1))
 
@@ -2507,7 +2507,7 @@ class CalendarTest(unittest.TestCase):
         with mock.patch.object(connector_mod.time, "time", return_value=now):
             items = self.c.items_list({})["items"]
         self.assertEqual([(i["kind"], i["id"]) for i in items],
-                         [("events", "e3"), ("events", "e1"), ("events", "e2"), ("meetings", "e4"), ("meetings", "e6")])
+                         [("events", "e3"), ("events", "e1"), ("events", "e2"), ("events", "e4"), ("events", "e6")])
         logs = "\n".join(self.hub.logs)
         self.assertIn("listing calendar events failed: ValueError", logs)
         self.assertNotIn("private detail", logs)

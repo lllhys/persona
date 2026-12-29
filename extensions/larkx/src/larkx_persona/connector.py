@@ -86,8 +86,8 @@ HISTORY_PAGE_DEFAULT = 50
 HISTORY_PAGE_MOST = 200
 HISTORY_CHATS_CACHE_SECONDS = 60
 SNAPSHOT_CHATS_MOST = 20
-# Knowledge-base calendar items: busy events from yesterday through 8 days ahead, and the latest meetings from the
-# 90 days behind that (docs/assistant/knowledge.md).
+# Knowledge-base calendar items (all kind events): busy occurrences from yesterday through 8 days ahead, and the
+# latest occurrences from the 90 days behind that.
 CALENDAR_EVENTS_BEHIND_HOURS = 24
 CALENDAR_EVENTS_AHEAD_DAYS = 8
 CALENDAR_EVENTS_MOST = 200
@@ -4582,7 +4582,10 @@ class Connector:
         return {"items": items}
 
     def _calendar_items(self):
-        """Calendar items for the knowledge base: events from yesterday through 8 days ahead, then latest meetings.
+        """Calendar items for the knowledge base: busy occurrences from yesterday through 8 days ahead, then the
+        latest occurrences from the 90 days behind. Every occurrence is emitted under the one stable kind "events",
+        because the hub keys its records by (kind, id): an occurrence that changed kind as it aged would otherwise
+        leave a second record behind forever.
 
         Calendar problems never cost the docs items: each read soft-fails to no items and logs only the error type.
         """
@@ -4626,9 +4629,10 @@ class Connector:
             start = _parse_int(ev.get("start"))
             if not event_id or not title or not _kb_id(event_id):
                 continue
-            if start < meetings_from or start >= from_ts:
+            if start < meetings_from or start >= from_ts or event_id in seen:
                 continue
-            items.append(_calendar_item("meetings", ev))
+            seen.add(event_id)
+            items.append(_calendar_item("events", ev))
         return items
 
     def _calendar_call(self, fn, start, end, limit, order):
