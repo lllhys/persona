@@ -5,6 +5,7 @@
 - Keep the resource key and Feishu metadata (name, size, MIME, duration and video cover) for inbound `FILE`, `AUDIO` and `MEDIA` messages in `normalize()`; pictures, stickers and rich-text post images are unchanged.
 - Serve file, voice and video media through `connector.thread.media` and `connector.archive.media` with the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, sniffing MIME from the bytes when needed. Resource keys stay out of logs and message parts.
 - Emit `file`, `audio` and `video` parts in Persona Messages (with name/size/ext, duration and a video poster where known), and let the message media route serve non-image bytes with a sensible MIME instead of 415; video posters are served with `?cover=1`.
+- Add an optional boolean `reply_in_thread` to `larkx_send`. Omitting it keeps today's native topic reply behavior; `false` sends a quoted reply in the main chat stream instead, with `image` and `file` following the same placement. Non-boolean values are rejected as `invalid_params`.
 
 ## 0.19.1 - 2026-12-29
 
