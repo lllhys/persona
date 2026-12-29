@@ -1,11 +1,14 @@
 # larkx changelog
 
-## 0.15.0 - 2026-12-29
+## 0.16.0 - 2026-12-29
 
-- Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
 - Expose recalled message state in the messaging API with `recalled: true` and `reply_to.recalled` for quoted recalled parents. The new advanced setting `keep_recalled_messages` (default `false`) controls whether the retained body and quoted summary are returned; when off, recalled messages carry no retained parts or text and conversation previews show the recalled notice.
 - Mark recalled rows in `larkx_messages` and `larkx_context` lines with `recalled=true` metadata, and in thread pages and archive items with `recalled: true`. Existing filters that skip recalled messages for triggers, forwarding and editing are unchanged.
 - Add `keep_recalled_messages` (advanced, default `false`) with English, Simplified Chinese and Japanese labels, and document it in the README.
+
+## 0.15.0 - 2026-12-29
+
+- Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
 
 ## 0.14.2 - 2026-12-29
 
