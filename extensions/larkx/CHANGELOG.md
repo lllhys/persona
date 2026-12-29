@@ -6,6 +6,8 @@
 - Add read-only `larkx_chat_info` (name, kind, member count, mute state, unread count and last position) and `larkx_doc_titles` (up to 20 links and their titles via `docs.PullDocByURLsRequest`).
 - Add an optional `q` filter to `larkx_members` for a case-insensitive member-name substring.
 - Resolve `items.doc_title` through the batch document-title lookup first, falling back to document search.
+- Add the confirmed `larkx_forward` action to forward one known Feishu message as the signed-in user into 1 to 5 distinct known target chats (`chat`, `message_id`, `to`) after phone confirmation. The confirmation card shows the source sender, text excerpt and every target chat's title and id. The result reports each new message id and names rejected or uncertain targets; an uncertain target is never retried, and when every target is certainly rejected the request id is released for a later retry.
+- Recognize echoed copies of forwarded messages by their returned id or by chat and text, like hook forwards, so they stay the user's own messages and never trigger `/agent` or command hooks.
 
 ## 0.16.0 - 2026-12-29
 
