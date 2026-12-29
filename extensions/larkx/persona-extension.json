@@ -803,6 +803,13 @@
         "minimum": 1,
         "maximum": 365
       },
+      "keep_recalled_messages": {
+        "type": "boolean",
+        "title": "显示已撤回消息的保留内容",
+        "section": "advanced",
+        "description": "默认关闭。开启后，消息接口会返回已撤回消息保留的原文和附件，并附带撤回标记，由客户端标注「已撤回」后显示；关闭时只返回撤回状态，不暴露保留内容，会话预览显示「消息已撤回」。不影响已撤回消息的触发、转发与编辑过滤。",
+        "default": false
+      },
       "perspective_enabled": {
         "type": "boolean",
         "title": "启用本人视角（Perspective）指引",
