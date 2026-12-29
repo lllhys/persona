@@ -2718,10 +2718,10 @@ class Connector:
             if not rows:
                 return "这个会话里没有找到这些消息。"
         elif args.get("unread") is True:
-            row = self.store.chat(chat) or {}
-            rows = self.store.unread_messages(
-                chat, int(row.get("read_position") or 0), int(row.get("unread") or 0), limit)
+            unread, rows = self._unread_messages(chat, limit)
             if not rows:
+                if unread > 0:
+                    return "这个会话有 %d 条未读消息，但本地还没有同步到。" % unread
                 return "这个会话没有未读消息。"
         else:
             rows = self.store.messages(chat, 0, limit)
@@ -2750,6 +2750,54 @@ class Connector:
         return "\n".join(
             _message_line(m, reactions.get(m["id"], ()), replies=counts.get(m["id"]))
             for m in rows)
+
+    def _unread_messages(self, chat, limit):
+        """Unread non-system messages of chat. When signed in, a chat that reports unread messages and whose local
+        cache is empty or misses recent main-chat positions fetches those positions from Feishu and re-runs."""
+        row = self.store.chat(chat) or {}
+        read_position = max(0, int(row.get("read_position") or 0))
+        unread = max(0, int(row.get("unread") or 0))
+        rows = self.store.unread_messages(chat, read_position, unread, limit)
+        if self._signed_in and unread > 0:
+            missing = self._missing_unread_positions(chat, row, rows, limit)
+            if missing:
+                with self._history_lock:
+                    try:
+                        for m in self.backend.history(chat, missing):
+                            if isinstance(m, dict) and m.get("chat") == chat and m.get("id"):
+                                self._store_history_message(m)
+                    except Exception as e:
+                        self._log("fetching unread history failed: %s" % type(e).__name__)
+                rows = self.store.unread_messages(chat, read_position, unread, limit)
+        return unread, rows
+
+    def _missing_unread_positions(self, chat, row, rows, limit):
+        """Recent main-chat positions that may hold unread messages but are not cached, at most CATCH_UP_MESSAGES.
+        Empty when the local query already returned rows over a complete window and the read boundary is cached."""
+        read_position = max(0, int(row.get("read_position") or 0))
+        unread = max(0, int(row.get("unread") or 0))
+        last_pos = int(row.get("last_position") or 0)
+        if last_pos <= 0:
+            try:
+                last_pos = int((self.backend.chat_info(chat) or {}).get("last_position") or 0)
+            except Exception:
+                last_pos = 0
+        if last_pos <= 0:
+            return []
+        if read_position > 0:
+            lo = max(1, read_position, last_pos - CATCH_UP_MESSAGES + 1)
+        else:
+            span = min(max(unread, limit, 1), CATCH_UP_MESSAGES)
+            lo = max(1, last_pos - span + 1)
+        lo = min(lo, last_pos)
+        have = self.store.cached_positions(chat, lo, last_pos)
+        missing = [p for p in range(lo, last_pos + 1) if p not in have]
+        if (read_position > 0 and self.store.read_boundary_at(chat, read_position) is None
+                and read_position not in missing):
+            missing.append(read_position)
+        if rows and not missing:
+            return []
+        return sorted(set(missing))
 
     def _messages_by_ids(self, chat, ids):
         """Messages of chat by id from the local store, fetching missing ones from Feishu under the history lock."""

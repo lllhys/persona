@@ -351,6 +351,18 @@ class DocTitlesAndThreadCountsTest(unittest.TestCase):
         self.assertEqual(backend.doc_titles(many), {})
         self.assertEqual(backend._client.api.call_args[0][1]["urls"], many[:20])
 
+    def test_doc_titles_strip_query_and_fragment_from_token_fallback(self):
+        backend = self._backend()
+        query = "https://team.feishu.cn/docx/QueryTok5?from=copy"
+        fragment = "https://team.feishu.cn/wiki/FragTok6#section-2"
+        backend._client.api.return_value = {"docs": {
+            "other-1": {"token": "QueryTok5", "name": "Query Doc"},
+            "other-2": {"token": "FragTok6", "title": "Fragment Doc"},
+        }}
+        self.assertEqual(backend.doc_titles([query, fragment]), {
+            query: "Query Doc", fragment: "Fragment Doc",
+        })
+
     def test_doc_titles_failures_are_empty(self):
         backend = self._backend()
         backend._client.api.side_effect = RuntimeError("offline")

@@ -1883,7 +1883,10 @@ class RealBackend:
         for url in wanted:
             doc = docs.get(url)
             if not isinstance(doc, dict):
-                doc = by_token.get(url.rstrip("/").rsplit("/", 1)[-1]) or {}
+                # Look the token up by URL path only, so query strings and fragments do not stick to it.
+                path = urllib.parse.urlsplit(url).path.rstrip("/")
+                token = path.rsplit("/", 1)[-1] if path else ""
+                doc = by_token.get(token) or {}
             title = doc.get("name") or doc.get("title") or ""
             if isinstance(title, str) and title.strip():
                 out[url] = title.strip()
