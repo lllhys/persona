@@ -3,6 +3,8 @@
 ## 0.16.0 - 2026-12-29
 
 - Add an optional boolean `reply_in_thread` to `larkx_send`. Omitting it keeps today's native topic reply behavior; `false` sends a quoted reply in the main chat stream instead, with `image` and `file` following the same placement. Non-boolean values are rejected as `invalid_params`.
+- Add the read-only `larkx_pinned` tool to list a chat's pinned messages, newest first, with each message's id, sender, time and text.
+- Add confirmed `larkx_pin` and `larkx_unpin` actions for known messages in a chat. Unpinning looks up the pin id by message id before deleting it; the connector rejects unknown, cross-chat, system, recalled and deleted targets and keeps the same `request_id` idempotent.
 
 ## 0.15.1 - 2026-12-29
 
