@@ -1599,7 +1599,7 @@ class ConnectorTest(unittest.TestCase):
         self.assertNotIn("root=", context)
         self.assertNotIn("parent=", context)
 
-    def test_recalled_messages_are_marked_in_tools_thread_pages_and_archive(self):
+    def test_recalled_messages_are_marked_in_tools_and_thread_pages(self):
         self.sign_in()
         self.backend.chats["g1"] = {"name": "项目群", "last_position": 0}
         recalled = message("m_rec", "g1", 1, kind="group", text="retained text")
@@ -1622,7 +1622,7 @@ class ConnectorTest(unittest.TestCase):
 
         batches = self.c.archive_changes({"cursor": "", "limit": 20})["batches"]
         archived = {m["id"]: m for b in batches for m in b["messages"]}
-        self.assertIs(archived["m_rec"]["recalled"], True)
+        self.assertNotIn("recalled", archived["m_rec"])
         self.assertNotIn("recalled", archived["m_ok"])
 
     def test_larkx_messages_id_flows_into_larkx_send_reply_to(self):

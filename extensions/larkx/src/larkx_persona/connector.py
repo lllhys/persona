@@ -4990,8 +4990,6 @@ def _thread_media(msg_id, media):
 def _archive_message(m):
     out = {"id": m["id"], "position": str(m["position"]), "sender_id": m["sender"], "sender_name": m["sender_name"],
            "type": m["type"], "text": m["text"], "at": rfc3339(m["at"])}
-    if m.get("recalled"):
-        out["recalled"] = True
     if m.get("sender_type") in ("user", "bot", "agent"):
         out["sender_type"] = m["sender_type"]
     if m["mine"]:

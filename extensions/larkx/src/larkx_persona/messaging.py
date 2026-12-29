@@ -255,6 +255,8 @@ def dispatch(c, method, path, q, body):
             meta = c._message_emotions(row["chat"], [mid], True)
             return {"account": "", "message": message(c, row, meta.get(mid, {}))}
         if method == "GET" and index is not None:
+            if row.get("recalled") and not _keep_recalled(c):
+                raise Problem(404, "not_found")
             i = number(index)
             if i >= len(row["media"]) or not row["media"][i].get("key"):
                 raise Problem(404, "not_found")

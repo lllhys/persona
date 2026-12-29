@@ -46,6 +46,16 @@ class MessagingTest(unittest.TestCase):
             self.assertEqual(res.status, status, path)
             return json.loads(res.read())
 
+    def raw(self, path, status=200):
+        conn = http.client.HTTPConnection("local")
+        conn.sock = socket.socket(socket.AF_UNIX)
+        conn.sock.connect(self.path)
+        with conn.sock:
+            conn.request("GET", PREFIX + path, headers={"X-Persona-Role": "full", "X-Persona-Device": "test"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, status, path)
+            return res.read()
+
     def test_messages(self):
         self.assertTrue(self.api("status")["signed_in"])
         self.assertEqual(self.api("me")["user_id"], ME)
@@ -118,6 +128,12 @@ class MessagingTest(unittest.TestCase):
         self.assertIs(parent["recalled"], True)
         self.assertEqual(parent["text"], "retained parent text")
         self.assertEqual(parent["parts"], [{"kind": "text", "text": "retained parent text"}])
+
+    def test_recalled_media_download_is_blocked_unless_keep_recalled_messages(self):
+        self.c.store.mark_recalled("m3")
+        self.api("messages/m3/media/0", status=404)
+        self.c.keep_recalled_messages = True
+        self.assertTrue(self.raw("messages/m3/media/0").startswith(b"\x89PNG\r\n\x1a\n"))
 
     def test_writes(self):
         route = "conversations/c_dm/messages"
