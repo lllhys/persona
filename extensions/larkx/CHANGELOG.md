@@ -1,11 +1,14 @@
 # larkx changelog
 
-## 0.15.0 - 2026-12-29
+## 0.16.0 - 2026-12-29
 
 - Extend `larkx_messages` with `ids` (1–50 specific message ids of that chat; missing ones are fetched from Feishu and stored), `unread: true` (only the chat's unread non-system messages, using its synced read position or unread count) and `thread_reply_count: true` (adds `replies=N` to topic roots, omitted when the lookup fails).
 - Add read-only `larkx_chat_info` (name, kind, member count, mute state, unread count and last position) and `larkx_doc_titles` (up to 20 links and their titles via `docs.PullDocByURLsRequest`).
 - Add an optional `q` filter to `larkx_members` for a case-insensitive member-name substring.
 - Resolve `items.doc_title` through the batch document-title lookup first, falling back to document search.
+
+## 0.15.0 - 2026-12-29
+
 - Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
 
 ## 0.14.2 - 2026-12-29
