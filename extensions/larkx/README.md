@@ -40,7 +40,7 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - The allowlist is explicit with no wildcard. Write actions and `larkx_read_state` (per-user read receipts) stay assistant-only, and tools added later are not exposed automatically.
 - **Message pinning (0.16.0).**
   - Adds the read-only `larkx_pinned` tool to list a chat's pinned messages newest first, and the confirmed `larkx_pin` / `larkx_unpin` actions for a known message in that chat.
-- **Structured rich-text `POST` parts (0.25.0).**
+- **Structured rich-text `POST` parts (0.26.0).**
   - The Persona Messages timeline draws rich-text `POST` messages from structured parts: headings, paragraphs, ordered and unordered lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in display order. Parsed parts persist in a new additive `messages.parts` column; the plain `text` field, other message types, existing rows and over-limit or unreadable rich text keep the previous behavior.
 - **Inbound files, voice messages and videos (0.24.0).**
   - Incoming `FILE`, `AUDIO` (voice) and `MEDIA` (video) messages keep their resource key and Feishu metadata (name, size, MIME, duration and video cover) instead of only a name. `connector.archive.media` serves them through the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, with MIME sniffed from the bytes when the download header is generic. In the thread page only pictures and static stickers carry a fetchable `ref`; a video's thread entry carries only its cover as `thumb`, and file and voice entries are description-only (name, size, mime, duration), per the connector thread-media contract. Resource keys and bytes are never logged or put into message text parts.
