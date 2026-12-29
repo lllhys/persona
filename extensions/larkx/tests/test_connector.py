@@ -1599,6 +1599,32 @@ class ConnectorTest(unittest.TestCase):
         self.assertNotIn("root=", context)
         self.assertNotIn("parent=", context)
 
+    def test_recalled_messages_are_marked_in_tools_thread_pages_and_archive(self):
+        self.sign_in()
+        self.backend.chats["g1"] = {"name": "项目群", "last_position": 0}
+        recalled = message("m_rec", "g1", 1, kind="group", text="retained text")
+        recalled["recalled"] = True
+        self.c.on_message(recalled)
+        self.c.on_message(message("m_ok", "g1", 2, kind="group", text="normal text"))
+
+        lines = self.c.tools_call({"name": "larkx_messages", "args": {"chat": "g1"}})["text"].splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(lines[0].startswith("[id=m_rec recalled=true] 小明（"))
+        self.assertTrue(lines[1].startswith("[id=m_ok] 小明（"))
+        context = self.c.tools_call({"name": "larkx_context", "args": {"chat": "g1", "message_id": "m_rec"}})["text"]
+        self.assertIn(">>> [id=m_rec recalled=true] 小明（", context)
+        self.assertNotIn("[id=m_ok recalled=true]", context)
+
+        page = self.c.thread_page({"thread": "g1", "limit": 5})["messages"]
+        by_id = {m["id"]: m for m in page}
+        self.assertIs(by_id["m_rec"]["recalled"], True)
+        self.assertNotIn("recalled", by_id["m_ok"])
+
+        batches = self.c.archive_changes({"cursor": "", "limit": 20})["batches"]
+        archived = {m["id"]: m for b in batches for m in b["messages"]}
+        self.assertIs(archived["m_rec"]["recalled"], True)
+        self.assertNotIn("recalled", archived["m_ok"])
+
     def test_larkx_messages_id_flows_into_larkx_send_reply_to(self):
         self.sign_in()
         self.backend.chats["g1"] = {"name": "项目群", "last_position": 0}
@@ -1863,6 +1889,21 @@ class ConnectorTest(unittest.TestCase):
         self.assertEqual(init_days({"message_retention_days": 7}), 7)
         self.assertEqual(init_days({"message_retention_days": 0}), KEEP_DAYS)
         self.assertEqual(init_days({"message_retention_days": True}), KEEP_DAYS)
+
+    def test_initialize_hands_keep_recalled_messages_to_connector(self):
+        def init_flag(config):
+            with tempfile.TemporaryDirectory() as data_dir, mock.patch.object(Connector, "start"):
+                plugin = main_mod.Plugin({"id": "larkx", "version": "0", "contributes": {}}, lambda *_: Backend())
+                plugin.initialize({"protocol": main_mod.PROTOCOL, "extension": {"data_dir": data_dir}, "config": config})
+                try:
+                    return plugin.connector.keep_recalled_messages
+                finally:
+                    plugin.connector.close()
+
+        self.assertIs(init_flag({}), False)
+        self.assertIs(init_flag({"keep_recalled_messages": True}), True)
+        for value in (False, None, "true", 1, [True]):
+            self.assertIs(init_flag({"keep_recalled_messages": value}), False, repr(value))
 
     def test_old_messages_are_pruned_without_archive_and_wiped_from_disk(self):
         self.sign_in()

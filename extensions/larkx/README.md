@@ -24,12 +24,16 @@ Use Feishu as yourself through [LarkAgentX](https://github.com/cv-cat/LarkAgentX
   - Adds five default-off advanced settings (`perspective_enabled`, `perspective_mode`, `perspective_profile_file`, `perspective_inline_notes`, `perspective_use_memory_hints`) to inject a Decision-before-Style Owner Perspective advisory layer (Persona, Perspective heuristics, Relationship scope, Style) while keeping security, guest airlock, anti-prompt-injection, `guest_dm_review`, and confirmation gates strictly authoritative. See [Owner Perspective](#owner-perspective-0140).
 - **Mention marks in group inbox context (0.14.1).**
   - Each message in a group or topic item's context says after its sender whom it really mentions: the signed-in user, everyone, or other people by name. People are told apart by account id, and an `@name` typed as plain text gets no mark. Triage reads these marks to tell a request to you from one to somebody else. Names in these lines are written without colons, line breaks or full-width brackets, so a name cannot pose as a mark.
+- **Recalled message state (`keep_recalled_messages`, 0.15.0).**
+  - The Messages API marks recalled messages with `recalled: true`. The new advanced setting `keep_recalled_messages` (default `false`) controls whether their retained body is exposed: off returns no retained parts or text and conversation previews show the recalled notice; on returns the retained body and a quoted `reply_to` marked `recalled: true`. Recalled rows are marked in `larkx_messages` / `larkx_context` (`recalled=true` metadata) and in thread pages and archive items (`recalled: true`); triggers, forwarding and editing filters still skip them.
 
 ## Persona Messages
 
 Enable **Messages** in Persona settings and select the Feishu source. The existing connector signs in and supplies the chat archive. The host renders the conversation list, timeline, composer, previews and reaction controls. The plugin serves the standard messaging routes only on the private Unix socket provided by the hub. Connector-only hosts can still run over stdio.
 
 The source offers text, in-chat quoted replies, image/file uploads and reactions for known chats. The signed-in device must authorize writes. Attachments are separate messages. The timeline covers main-chat positions. It does not report remote read state, list topic replies, or supply unread counts. A local archive belongs to one account. Use separate data directories for different accounts. The agent confirmation policy for connector actions is unchanged.
+
+Recalled messages carry `recalled: true`. With **显示已撤回消息的保留内容** (`keep_recalled_messages`, Advanced, off by default) off, the messaging source hides the retained parts and text and shows the recalled notice in conversation previews; a quoted recalled parent comes as the recalled notice without `recalled`. With it on, the retained body and quoted summary are returned and marked recalled. The connector tools and archive mark recalled rows too: `larkx_messages` and `larkx_context` add `recalled=true` to the leading metadata, while thread pages and archive items include `"recalled": true`.
 
 ## Installation notes
 

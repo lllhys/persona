@@ -1,5 +1,11 @@
 # larkx changelog
 
+## 0.15.0 - 2026-12-29
+
+- Expose recalled message state in the messaging API with `recalled: true` and `reply_to.recalled` for quoted recalled parents. The new advanced setting `keep_recalled_messages` (default `false`) controls whether the retained body and quoted summary are returned; when off, recalled messages carry no retained parts or text and conversation previews show the recalled notice.
+- Mark recalled rows in `larkx_messages` and `larkx_context` lines with `recalled=true` metadata, and in thread pages and archive items with `recalled: true`. Existing filters that skip recalled messages for triggers, forwarding and editing are unchanged.
+- Add `keep_recalled_messages` (advanced, default `false`) with English, Simplified Chinese and Japanese labels, and document it in the README.
+
 ## 0.14.2 - 2026-12-29
 
 - Offer the signed-in account for ordinary Lark CLI Inbox replies when Feishu confirms the exact conversation. The sender hint explains that the reply posts as a new message. Threads and unverified destinations stay unavailable.

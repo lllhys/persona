@@ -199,7 +199,7 @@ TOOLS = [
          "limit": {"type": "integer", "minimum": 1, "maximum": 50},
          "query": {"type": "string", "description": "Only chats whose name contains this."},
          "unread_only": {"type": "boolean", "description": "Only chats that currently have unread messages."}}}},
-    {"name": "larkx_messages", "description": "Read the latest messages of one Feishu chat, oldest first, with each message's id, non-empty topic root/parent ids (pass an id to larkx_send's reply_to to answer in that topic), and the signed-in user's own reaction keys (my_reactions=...) when present. For aggregate reaction counts or older messages' reactions use larkx_message_emotions; for message search use larkx_search_messages or kb_search.",
+    {"name": "larkx_messages", "description": "Read the latest messages of one Feishu chat, oldest first, with each message's id, non-empty topic root/parent ids (pass an id to larkx_send's reply_to to answer in that topic), recalled=true for recalled messages, and the signed-in user's own reaction keys (my_reactions=...) when present. For aggregate reaction counts or older messages' reactions use larkx_message_emotions; for message search use larkx_search_messages or kb_search.",
      "input_schema": {"type": "object", "properties": {
          "chat": {"type": "string"},
          "limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": ["chat"]}},
@@ -207,7 +207,7 @@ TOOLS = [
      "input_schema": {"type": "object", "properties": {
          "chat": {"type": "string"}, "before": {"type": "integer", "minimum": 1},
          "limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": ["chat"]}},
-    {"name": "larkx_context", "description": "Read messages before and after a specific message (or position) in a Feishu chat, backfilling missing positions from Feishu on demand, with each message's id, topic linkage, and the signed-in user's own reaction keys (my_reactions=...) when present.",
+    {"name": "larkx_context", "description": "Read messages before and after a specific message (or position) in a Feishu chat, backfilling missing positions from Feishu on demand, with each message's id, topic linkage, recalled=true for recalled messages, and the signed-in user's own reaction keys (my_reactions=...) when present.",
      "input_schema": {"type": "object", "properties": {
          "chat": {"type": "string", "description": "The chat id."},
          "message_id": {"type": "string", "description": "Anchor message id (optional when position is given)."},
@@ -422,6 +422,8 @@ class Connector:
         self.inbox_exclude_direct_chats = False
         self.auto_react_enabled = False
         self.auto_react_emoji = "OK"
+        # Whether the messaging API exposes the retained body of a recalled message (setting keep_recalled_messages).
+        self.keep_recalled_messages = False
         self.suffix = _reply_suffix(suffix, AGENT_SUFFIX)
         self.guest_suffix = _reply_suffix(guest_suffix, self.suffix)
         # A fresh message from the signed-in user with a real AT element for that same account is also a request.
@@ -3997,6 +3999,8 @@ class Connector:
         out = {"id": m["id"], "at": rfc3339(m["at"]), "sender": {"id": m["sender"], "name": m["sender_name"]}}
         if m["mine"]:
             out["mine"] = True
+        if m.get("recalled"):
+            out["recalled"] = True
         media = [_thread_media(m["id"], x) for x in m["media"]]
         if media:
             out["media"] = media
@@ -4951,13 +4955,15 @@ def _mention_marks(m, me):
 
 def _message_line(m, owner_reactions=()):
     """One larkx_messages / larkx_context line: prefixes message id, non-empty topic root/parent ids for reply_to,
-    and the signed-in user's own reaction keys when present."""
+    recalled=true for recalled messages, and the signed-in user's own reaction keys when present."""
     msg_id = m.get("id") or ""
     root = m.get("root") or ""
     parent = m.get("parent") or ""
     meta = []
     if msg_id:
         meta.append("id=%s" % msg_id)
+    if m.get("recalled"):
+        meta.append("recalled=true")
     if root and root != "0" and root != msg_id:
         meta.append("root=%s" % root)
     if parent and parent != "0" and parent != root and parent != msg_id:
@@ -4984,6 +4990,8 @@ def _thread_media(msg_id, media):
 def _archive_message(m):
     out = {"id": m["id"], "position": str(m["position"]), "sender_id": m["sender"], "sender_name": m["sender_name"],
            "type": m["type"], "text": m["text"], "at": rfc3339(m["at"])}
+    if m.get("recalled"):
+        out["recalled"] = True
     if m.get("sender_type") in ("user", "bot", "agent"):
         out["sender_type"] = m["sender_type"]
     if m["mine"]:

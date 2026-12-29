@@ -5,6 +5,7 @@ import os
 import socket
 import sys
 import tempfile
+import time
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -62,6 +63,61 @@ class MessagingTest(unittest.TestCase):
         self.api("conversations/c_dm/messages?account=other", status=409)
         self.c._signed_in = False
         self.api("conversations", status=401)
+
+    def _add_recalled(self):
+        self.c.store.mark_recalled("m4")
+        self.c.on_message({
+            "id": "m_rec", "chat": "c_group", "chat_kind": "group", "position": 10, "sender": "u_a",
+            "sender_type": "user", "type": "TEXT", "text": "retained parent text", "at": time.time(),
+            "root": "", "parent": "", "at_me": False, "recalled": True, "media": [],
+        })
+        self.c.on_message({
+            "id": "m_reply", "chat": "c_group", "chat_kind": "group", "position": 11, "sender": "u_a",
+            "sender_type": "user", "type": "TEXT", "text": "reply after recall", "at": time.time() + 1,
+            "root": "", "parent": "m_rec", "at_me": False, "recalled": False, "media": [],
+        })
+
+    def test_recalled_messages_hide_retained_content_by_default(self):
+        self.assertFalse(self.c.keep_recalled_messages)
+        self._add_recalled()
+
+        recalled = self.api("messages/m4")["message"]
+        self.assertIs(recalled["recalled"], True)
+        self.assertEqual(recalled["parts"], [])
+        self.assertEqual(recalled["text"], "")
+        self.assertNotIn("在吗", json.dumps(recalled, ensure_ascii=False))
+        page = self.api("conversations/c_dm/messages?limit=1")
+        self.assertIs(page["messages"][0]["recalled"], True)
+        self.assertEqual(page["messages"][0]["parts"], [])
+        self.assertEqual(page["messages"][0]["text"], "")
+
+        previews = {c["id"]: c for c in self.api("conversations")["conversations"]}
+        self.assertEqual(previews["c_dm"]["preview"], "消息已撤回")
+        reply = self.api("messages/m_reply")["message"]
+        self.assertEqual(reply["reply_to"], {"id": "m_rec", "sender_name": "示例联系人", "summary": "消息已撤回"})
+        self.assertNotIn("recalled", reply["reply_to"])
+        body = json.dumps(self.api("conversations/c_group/messages"), ensure_ascii=False)
+        self.assertNotIn("retained parent text", body)
+        self.assertEqual(self.api("messages/m_rec")["message"]["parts"], [])
+
+    def test_keep_recalled_messages_exposes_retained_content_with_recalled_mark(self):
+        self._add_recalled()
+        self.c.keep_recalled_messages = True
+
+        recalled = self.api("messages/m4")["message"]
+        self.assertIs(recalled["recalled"], True)
+        self.assertEqual(recalled["text"], "在吗")
+        self.assertEqual(recalled["parts"], [{"kind": "text", "text": "在吗"}])
+
+        previews = {c["id"]: c for c in self.api("conversations")["conversations"]}
+        self.assertEqual(previews["c_dm"]["preview"], "在吗")
+        reply = self.api("messages/m_reply")["message"]["reply_to"]
+        self.assertEqual(reply, {"id": "m_rec", "sender_name": "示例联系人",
+                                 "summary": "retained parent text", "recalled": True})
+        parent = self.api("messages/m_rec")["message"]
+        self.assertIs(parent["recalled"], True)
+        self.assertEqual(parent["text"], "retained parent text")
+        self.assertEqual(parent["parts"], [{"kind": "text", "text": "retained parent text"}])
 
     def test_writes(self):
         route = "conversations/c_dm/messages"

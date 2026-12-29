@@ -22,6 +22,7 @@ EMOJI = {
     "CAKE": "🎂", "FIRE": "🔥", "HUG": "🤗", "THANKS": "🙏", "WAVE": "👋", "SURPRISED": "😮",
 }
 MARKER = re.compile(r"\[表情:([a-zA-Z0-9_+-]{1,64})\]")
+RECALLED_NOTICE = "消息已撤回"
 
 
 class Problem(Exception):
@@ -35,36 +36,61 @@ def number(value):
     return int(value)
 
 
+def _keep_recalled(c):
+    """Whether recalled messages keep their retained body (advanced setting keep_recalled_messages)."""
+    return getattr(c, "keep_recalled_messages", False) is True
+
+
+def _preview(c, row):
+    if row.get("recalled") and not _keep_recalled(c):
+        return RECALLED_NOTICE
+    return (row.get("text") or "").replace("\n", " ")[:200]
+
+
 def message(c, row, extra):
-    text = row["text"]
-    if extra.get("inline") and text.count("[表情]") == len(extra["inline"]):
-        keys = iter(extra["inline"])
-        text = re.sub(r"\[表情\]", lambda _: "[表情:%s]" % next(keys), text)
-    plain = MARKER.sub(lambda m: EMOJI.get(m[1], "[%s]" % m[1]), text)
-    parts, offset = [], 0
-    for match in MARKER.finditer(text):
-        if len(parts) >= 400:
-            break
-        if offset < match.start():
-            parts.append({"kind": "text", "text": text[offset:match.start()]})
-        parts.append({"kind": "emoji", "key": match[1], "text": EMOJI.get(match[1], "[%s]" % match[1])})
-        offset = match.end()
-    if offset < len(text):
-        parts.append({"kind": "text", "text": text[offset:]})
-    for i, media in enumerate(row["media"][:90]):
-        if media.get("key") and media.get("kind") in ("image", "sticker"):
-            parts.append({"kind": media["kind"], "media": "messages/%s/media/%d" % (quote(row["id"], safe=""), i)})
+    recalled = bool(row.get("recalled"))
+    keep = _keep_recalled(c)
+    parts, plain = [], ""
+    if not recalled or keep:
+        text = row["text"]
+        if extra.get("inline") and text.count("[表情]") == len(extra["inline"]):
+            keys = iter(extra["inline"])
+            text = re.sub(r"\[表情\]", lambda _: "[表情:%s]" % next(keys), text)
+        plain = MARKER.sub(lambda m: EMOJI.get(m[1], "[%s]" % m[1]), text)
+        offset = 0
+        for match in MARKER.finditer(text):
+            if len(parts) >= 400:
+                break
+            if offset < match.start():
+                parts.append({"kind": "text", "text": text[offset:match.start()]})
+            parts.append({"kind": "emoji", "key": match[1], "text": EMOJI.get(match[1], "[%s]" % match[1])})
+            offset = match.end()
+        if offset < len(text):
+            parts.append({"kind": "text", "text": text[offset:]})
+        for i, media in enumerate(row["media"][:90]):
+            if media.get("key") and media.get("kind") in ("image", "sticker"):
+                parts.append({"kind": media["kind"], "media": "messages/%s/media/%d" % (quote(row["id"], safe=""), i)})
     system = row["type"] == "SYSTEM"
     result = {"id": row["id"], "position": str(max(0, row["position"])), "created_at": rfc3339(row["at"]),
               "sender": {"name": row["sender_name"][:200], "id": row["sender"], "kind": "system" if system else "user"},
               "text": plain, "parts": parts, "mine": row["mine"], "can_reply": not system, "can_react": not system}
+    if recalled:
+        result["recalled"] = True
     if extra.get("reactions"):
         result["reactions"] = [{"key": k, "count": n, "mine": k in extra.get("mine", [])}
                                for k, n in list(extra["reactions"].items())[:100]]
     parent = c._same_chat_message(row["chat"], row["parent"] or row["root"])
     if parent and parent["id"] != row["id"]:
-        result["reply_to"] = {"id": parent["id"], "sender_name": parent["sender_name"][:200],
-                              "summary": parent["text"].replace("\n", " ")[:200]}
+        quoted = {"id": parent["id"], "sender_name": parent["sender_name"][:200]}
+        retained = (parent.get("text") or "").replace("\n", " ")[:200]
+        if parent.get("recalled"):
+            if keep and retained:
+                quoted.update({"summary": retained, "recalled": True})
+            else:
+                quoted["summary"] = RECALLED_NOTICE
+        else:
+            quoted["summary"] = retained
+        result["reply_to"] = quoted
     return result
 
 
@@ -78,7 +104,7 @@ def conversations(c, q):
         last = latest[0] if latest else {}
         out["conversations"].append({
             "id": chat["id"], "name": _title(chat)[:200], "kind": "direct" if chat["kind"] == "dm" else "group",
-            "preview": (last.get("text") or "").replace("\n", " ")[:200], "preview_mine": bool(last.get("mine")),
+            "preview": _preview(c, last), "preview_mine": bool(last.get("mine")),
             "updated_at": rfc3339(chat["last_at"]), "unread": max(0, int(chat.get("unread") or 0)),
             "muted": chat["mute"] == "muted"})
     if len(rows) > limit:

@@ -101,6 +101,7 @@ class Plugin:
             self.connector.inbox_exclude_direct_chats = config.get("inbox_exclude_direct_chats", False) is True
             self.connector.auto_react_enabled = config.get("auto_react_enabled", False) is True
             self.connector.auto_react_emoji = normalize_auto_react_emoji(config.get("auto_react_emoji"))
+            self.connector.keep_recalled_messages = config.get("keep_recalled_messages", False) is True
             self.connector.mention = config.get("agent_mention", True) is not False
             self.connector.guest_rules = GuestRules(config)
             self.connector.guest_dm_plain = config.get("guest_dm_plain") is True
