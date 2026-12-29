@@ -4,6 +4,8 @@
 
 - Render Feishu rich-text `POST` messages in Persona Messages with structured parts: headings, paragraphs, lists, quotes, code blocks with language, dividers, inline marks, links, @mentions, emojis and inline images in their original order. The plain `text` field for copy and notifications is unchanged.
 - Persist parsed parts in a new additive `messages.parts` column (`'[]'` for existing rows) and fall back to the previous plain-text parts for unknown, malformed, too-deep or over-limit rich text.
+- Add the read-only `larkx_pinned` tool to list a chat's pinned messages, newest first, with each message's id, sender, time and text.
+- Add confirmed `larkx_pin` and `larkx_unpin` actions for known messages in a chat. Unpinning looks up the pin id by message id before deleting it; the connector rejects unknown, cross-chat, system, recalled and deleted targets and keeps the same `request_id` idempotent.
 
 ## 0.15.1 - 2026-12-29
 
