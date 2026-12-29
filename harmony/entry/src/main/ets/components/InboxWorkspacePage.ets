@@ -75,6 +75,8 @@ import {
 } from '../core/InboxBulkRetry';
 import { InboxHandoffDestinationPicker } from './InboxHandoffDestinationPicker';
 import type { InboxFolderMoveMode, InboxFolderTreeNode } from '../core/InboxFolders';
+import { groupInboxMessageParts } from '../core/InboxMessageParts';
+import type { InboxMessagePartGroup } from '../core/InboxMessageParts';
 import {
   INBOX_FOLDER_UNFILED,
   itemFolderBy,
@@ -278,6 +280,41 @@ export struct InboxMessageParts {
   private partWeight(part: Record<string, Object>): FontWeight { return Wire.strings(part, 'marks').includes('bold') ? FontWeight.Bold : FontWeight.Normal; }
   private partStyle(part: Record<string, Object>): FontStyle { return Wire.strings(part, 'marks').includes('italic') ? FontStyle.Italic : FontStyle.Normal; }
 
+  private inlineText(part: Record<string, Object>): string {
+    const kind = Wire.text(part, 'kind');
+    if (kind === 'emoji') return Wire.text(part, 'text', Wire.text(part, 'key'));
+    return Wire.text(part, 'text');
+  }
+
+  private inlineUrl(part: Record<string, Object>): string {
+    const kind = Wire.text(part, 'kind');
+    return kind === 'link' || kind === 'text' ? Wire.text(part, 'url') : '';
+  }
+
+  @Builder inlineSpan(part: Record<string, Object>) {
+    if (this.inlineUrl(part)) {
+      Span(this.inlineText(part))
+        .fontColor($r('sys.color.font_emphasize'))
+        .decoration({ type: TextDecorationType.Underline, color: $r('sys.color.font_emphasize') })
+        .fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
+        .onClick(() => this.onLink(this.inlineUrl(part)))
+    } else {
+      Span(this.inlineText(part)).fontWeight(this.partWeight(part)).fontStyle(this.partStyle(part))
+    }
+  }
+
+  @Builder groupedBlock(group: InboxMessagePartGroup) {
+    Text() {
+      if (group.marker) Span(group.marker)
+      ForEach(group.parts, (part: Record<string, Object>) => this.inlineSpan(part), (part: Record<string, Object>, index: number) =>
+        String(index) + ':' + Wire.text(part, 'kind') + ':' + Wire.text(part, 'block_id'))
+    }
+      .fontSize(Tokens.typeSize('bodyReading', nativeEnvironment.isCompactSlab))
+      .minFontScale(Tokens.typeMinScale('bodyReading')).maxFontScale(Tokens.typeMaxScale('bodyReading'))
+      .fontColor($r('sys.color.font_primary')).wordBreak(WordBreak.BREAK_WORD)
+      .copyOption(CopyOptions.LocalDevice).width('100%')
+  }
+
   @Builder part(part: Record<string, Object>) {
     if (Wire.text(part, 'kind') === 'divider') Divider().strokeWidth(Tokens.hairline).width('100%')
     else if (Wire.text(part, 'kind') === 'image' || Wire.text(part, 'kind') === 'sticker') {
@@ -319,8 +356,11 @@ export struct InboxMessageParts {
 
   build() {
     Column({ space: Tokens.gap }) {
-      ForEach(this.parts, (part: Record<string, Object>) => this.part(part), (part: Record<string, Object>, index: number) =>
-        String(index) + ':' + Wire.text(part, 'kind') + ':' + Wire.text(part, 'block_id'))
+      ForEach(groupInboxMessageParts(this.parts), (group: InboxMessagePartGroup) => {
+        if (group.block) this.groupedBlock(group)
+        else this.part(group.parts[0])
+      }, (group: InboxMessagePartGroup, index: number) =>
+        String(index) + ':' + group.block + ':' + group.marker + ':' + Wire.text(group.parts[0], 'kind') + ':' + Wire.text(group.parts[0], 'block_id'))
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 }
