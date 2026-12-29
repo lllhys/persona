@@ -5362,8 +5362,11 @@ def _message_line(m, owner_reactions=()):
 
 
 def _thread_media(msg_id, media):
-    out = {"kind": media.get("kind") or "file"}
-    if media.get("key"):
+    kind = media.get("kind") or "file"
+    out = {"kind": kind}
+    # A video's ref is the video bytes; the Inbox thread view loads ref before thumb as a picture, so the wire
+    # contract keeps Ref for pictures/static stickers and shows a video by its cover Thumb only.
+    if media.get("key") and kind != "video":
         out["ref"] = media_ref(msg_id, media["key"])
     if media.get("cover"):
         out["thumb"] = media_ref(msg_id, media["cover"])

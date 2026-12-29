@@ -2432,7 +2432,7 @@ class ConnectorTest(unittest.TestCase):
         self.assertEqual(page["m_voice"]["media"], [{
             "kind": "voice", "ref": "m:m_voice:voice_k", "size": 17, "duration": 3}])
         self.assertEqual(page["m_video"]["media"], [{
-            "kind": "video", "ref": "m:m_video:video_k", "thumb": "m:m_video:cover_k", "name": "clip.mp4",
+            "kind": "video", "thumb": "m:m_video:cover_k", "name": "clip.mp4",
             "mime": "video/mp4", "size": 27, "duration": 12, "width": 640, "height": 360}])
         file_media = self.c.thread_media({"ref": "m:m_file:file_k"})
         self.assertEqual(file_media["mime"], "application/pdf")
@@ -2466,6 +2466,7 @@ class ConnectorTest(unittest.TestCase):
              "duration_ms": 400, "cover": "cover_k"}]))
         page = self.c.thread_page({"thread": "c1", "limit": 5})["messages"][0]
         self.assertEqual(page["media"][0]["thumb"], "m:m_video:cover_k")
+        self.assertNotIn("ref", page["media"][0])
         self.assertEqual(page["media"][0]["duration"], 1)
         self.assertEqual(self.c.thread_media({"ref": "m:m_video:video_k"})["mime"], "video/mp4")
         cover = self.c.thread_media({"ref": "m:m_video:cover_k"})
