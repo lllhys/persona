@@ -1,10 +1,13 @@
 # larkx changelog
 
+## 0.16.0 - 2026-12-29
+
+- Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
+- Use the cached account label for message emoji markers when the catalogue is loaded, falling back to the static map or bracketed key. No image URLs are returned.
+
 ## 0.15.0 - 2026-12-29
 
 - Persona Messages attachments can quote a message or reply inside its thread: image and file uploads accept `reply_to` with the same checks as text replies and `thread=true` to continue that message's thread. The manifest now declares `attachment_replies`. Uploads without `reply_to` are sent as before.
-- Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
-- Use the cached account label for message emoji markers when the catalogue is loaded, falling back to the static map or bracketed key. No image URLs are returned.
 
 ## 0.14.2 - 2026-12-29
 
