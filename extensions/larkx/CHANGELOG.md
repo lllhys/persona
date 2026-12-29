@@ -5,6 +5,9 @@
 - Add the read-only `larkx_calendar_events` tool to list the account's busy calendar events overlapping a window (`start` / `end` as `YYYY-MM-DD` or RFC3339, `days` 1–90 default 7, `limit` 1–500 default 100), oldest first, with id, title, start/end, calendar and link.
 - Feed calendar items into `connector.items.list` under the stable kind `events`: busy occurrences from yesterday through 8 days ahead and the latest 30 occurrences from the 90 days behind that. Every occurrence keeps the same `(kind, id)` as it ages. Existing docs items are unchanged, and calendar failures leave the docs items intact while logging only the error type.
 - Date-only `start`/`end` values and displayed times follow the hub's current time zone (`hub.timezone`, refreshed via `hub.context` at each calendar operation, falling back to local time); knowledge-base calendar items now also persist changed end times, calendars and links.
+- Expose recalled message state in the messaging API with `recalled: true` and `reply_to.recalled` for quoted recalled parents. The new advanced setting `keep_recalled_messages` (default `false`) controls whether the retained body and quoted summary are returned; when off, recalled messages carry no retained parts or text and conversation previews show the recalled notice in the hub language (`en`, `zh-Hans` or `ja`, defaulting to `zh-Hans`).
+- Mark recalled rows in `larkx_messages` and `larkx_context` lines with `recalled=true` metadata and in thread pages with `recalled: true`. When `keep_recalled_messages` is off, media downloads for recalled messages are refused. Existing filters that skip recalled messages for triggers, forwarding and editing are unchanged.
+- Add `keep_recalled_messages` (advanced, default `false`) with English, Simplified Chinese and Japanese labels, and document it in the README.
 
 ## 0.21.0 - 2026-12-29
 

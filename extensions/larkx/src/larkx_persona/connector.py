@@ -235,7 +235,7 @@ TOOLS = [
          "limit": {"type": "integer", "minimum": 1, "maximum": 50},
          "query": {"type": "string", "description": "Only chats whose name contains this."},
          "unread_only": {"type": "boolean", "description": "Only chats that currently have unread messages."}}}},
-    {"name": "larkx_messages", "description": "Read the latest messages of one Feishu chat, oldest first, with each message's id, non-empty topic root/parent ids (pass an id to larkx_send's reply_to to answer in that topic), and the signed-in user's own reaction keys (my_reactions=...) when present. ids returns specific messages of that chat (fetching missing ones from Feishu); unread returns only the chat's unread non-system messages; thread_reply_count adds replies=N to topic roots when known. For aggregate reaction counts or older messages' reactions use larkx_message_emotions; for message search use larkx_search_messages or kb_search.",
+    {"name": "larkx_messages", "description": "Read the latest messages of one Feishu chat, oldest first, with each message's id, non-empty topic root/parent ids (pass an id to larkx_send's reply_to to answer in that topic), recalled=true for recalled messages, and the signed-in user's own reaction keys (my_reactions=...) when present. ids returns specific messages of that chat (fetching missing ones from Feishu); unread returns only the chat's unread non-system messages; thread_reply_count adds replies=N to topic roots when known. For aggregate reaction counts or older messages' reactions use larkx_message_emotions; for message search use larkx_search_messages or kb_search.",
      "input_schema": {"type": "object", "properties": {
          "chat": {"type": "string"},
          "limit": {"type": "integer", "minimum": 1, "maximum": 50},
@@ -257,7 +257,7 @@ TOOLS = [
      "input_schema": {"type": "object", "properties": {
          "chat": {"type": "string"}, "before": {"type": "integer", "minimum": 1},
          "limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": ["chat"]}},
-    {"name": "larkx_context", "description": "Read messages before and after a specific message (or position) in a Feishu chat, backfilling missing positions from Feishu on demand, with each message's id, topic linkage, and the signed-in user's own reaction keys (my_reactions=...) when present.",
+    {"name": "larkx_context", "description": "Read messages before and after a specific message (or position) in a Feishu chat, backfilling missing positions from Feishu on demand, with each message's id, topic linkage, recalled=true for recalled messages, and the signed-in user's own reaction keys (my_reactions=...) when present.",
      "input_schema": {"type": "object", "properties": {
          "chat": {"type": "string", "description": "The chat id."},
          "message_id": {"type": "string", "description": "Anchor message id (optional when position is given)."},
@@ -425,6 +425,17 @@ def _calendar_item(kind, ev):
     return item
 
 
+SUPPORTED_LOCALES = ("zh-Hans", "en", "ja")
+DEFAULT_LOCALE = "zh-Hans"
+
+
+def normalize_locale(value):
+    """The user's hub language (hub.locale); absent or unknown values keep DEFAULT_LOCALE."""
+    if isinstance(value, str) and value in SUPPORTED_LOCALES:
+        return value
+    return DEFAULT_LOCALE
+
+
 def normalize_retention_days(value):
     """The local message retention window (message_retention_days) in days; invalid values keep KEEP_DAYS."""
     if isinstance(value, bool) or not isinstance(value, int):
@@ -544,11 +555,13 @@ def _append_reply_suffix(raw, suffix):
 
 class Connector:
     def __init__(self, backend, store, hub, rules="", suffix="", prefix="", retention_days=KEEP_DAYS, command_threads=(),
-                 trusted_rules=(), *, guest_suffix="", tz=None):
+                 trusted_rules=(), *, guest_suffix="", tz=None, locale=DEFAULT_LOCALE):
         self.backend = backend
         # The user's time zone from the hub (`hub.timezone`); None keeps local time for date-only calendar input and
         # displayed event times.
         self.tz = normalize_timezone(tz)
+        # The user's language from hub.locale at startup; localized human-facing copy (messaging notices) follows it.
+        self.locale = normalize_locale(locale)
         # The user's own triage rules (setting triage_rules): handed over with every inbox item, the hub uses them
         # instead of its global ones. The hub reads at most 4000 characters.
         self.rules = (rules or "").strip()[:4000]
@@ -568,6 +581,8 @@ class Connector:
         self.inbox_exclude_direct_chats = False
         self.auto_react_enabled = False
         self.auto_react_emoji = "OK"
+        # Whether the messaging API exposes the retained body of a recalled message (setting keep_recalled_messages).
+        self.keep_recalled_messages = False
         self.suffix = _reply_suffix(suffix, AGENT_SUFFIX)
         self.guest_suffix = _reply_suffix(guest_suffix, self.suffix)
         # A fresh message from the signed-in user with a real AT element for that same account is also a request.
@@ -4650,6 +4665,8 @@ class Connector:
         out = {"id": m["id"], "at": rfc3339(m["at"]), "sender": {"id": m["sender"], "name": m["sender_name"]}}
         if m["mine"]:
             out["mine"] = True
+        if m.get("recalled"):
+            out["recalled"] = True
         media = [_thread_media(m["id"], x) for x in m["media"]]
         if media:
             out["media"] = media
@@ -5720,13 +5737,16 @@ def _mention_marks(m, me):
 
 def _message_line(m, owner_reactions=(), replies=None):
     """One larkx_messages / larkx_context line: prefixes message id, non-empty topic root/parent ids for reply_to,
-    thread reply count when known, and the signed-in user's own reaction keys when present."""
+    recalled=true for recalled messages, thread reply count when known, and the signed-in user's own reaction keys when
+    present."""
     msg_id = m.get("id") or ""
     root = m.get("root") or ""
     parent = m.get("parent") or ""
     meta = []
     if msg_id:
         meta.append("id=%s" % msg_id)
+    if m.get("recalled"):
+        meta.append("recalled=true")
     if root and root != "0" and root != msg_id:
         meta.append("root=%s" % root)
     if parent and parent != "0" and parent != root and parent != msg_id:
