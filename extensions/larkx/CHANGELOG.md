@@ -1,8 +1,11 @@
 # larkx changelog
 
-## 0.18.0 - 2026-12-29
+## 0.19.0 - 2026-12-29
 
 - Add an optional boolean `reply_in_thread` to `larkx_send`. Omitting it keeps today's native topic reply behavior; `false` sends a quoted reply in the main chat stream instead, with `image` and `file` following the same placement. Non-boolean values are rejected as `invalid_params`.
+
+## 0.18.0 - 2026-12-29
+
 - Declare an explicit `agent_tools` allowlist so coding Agents can use 12 read-only Feishu tools: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`. Write actions and `larkx_read_state` are excluded, and no wildcard is used.
 
 ## 0.17.0 - 2026-12-29
