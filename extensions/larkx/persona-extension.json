@@ -70,6 +70,21 @@
           "outbound_send",
           "fallback"
         ],
+        "agent_tools": [
+          "larkx_status",
+          "larkx_chats",
+          "larkx_messages",
+          "larkx_pinned",
+          "larkx_history",
+          "larkx_context",
+          "larkx_search_messages",
+          "larkx_message_emotions",
+          "larkx_members",
+          "larkx_search_docs",
+          "larkx_read_doc",
+          "larkx_thread",
+          "larkx_search"
+        ],
         "confirm_always": [
           "larkx_*"
         ],
