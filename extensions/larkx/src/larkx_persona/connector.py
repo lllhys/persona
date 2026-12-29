@@ -24,8 +24,8 @@ from .guest_rules import GuestRules
 from .hooks import delivery_id
 from .perspective import PerspectiveConfig, append_perspective_to_prompt, build_perspective_section
 from .real import (
-    TYPING_REACTION, HistoryUnreadableError, RateLimitedError, SendPreparationError, SendRejectedError,
-    UploadError, _post_blocks, owner_reaction_keys, parse_markdown_rich_text,
+    PinPreparationError, TYPING_REACTION, HistoryUnreadableError, RateLimitedError, SendPreparationError,
+    SendRejectedError, UploadError, _post_blocks, owner_reaction_keys, parse_markdown_rich_text,
 )
 from .render import HookConfigChanged
 from .routes import DIRECT_KINDS, Route, load_route_config, route_file_signature, routes_path
@@ -3513,6 +3513,12 @@ class Connector:
                 except SendPreparationError as e:
                     self.store.release_send(key)
                     raise RpcError("无法%s这条消息（%s）。" % (verb, e), "invalid_params") from e
+                except RateLimitedError as e:
+                    self.store.release_send(key)
+                    raise RpcError("飞书置顶消息接口限流中，请稍后重试。", "rate_limited") from e
+                except PinPreparationError as e:
+                    self.store.release_send(key)
+                    raise RpcError("无法%s这条消息（读取置顶信息失败，尚未修改）。" % verb) from e
                 except Exception as e:
                     self._log("pin action failed: %s" % type(e).__name__)
                     ok = False

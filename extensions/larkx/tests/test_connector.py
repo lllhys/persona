@@ -512,6 +512,29 @@ class ConnectorTest(unittest.TestCase):
             self.c.actions_do(uncertain)
         self.assertEqual(len(self.backend.pin_calls), 3)
 
+    def test_pin_rate_limit_and_lookup_failure_release_the_claim(self):
+        from larkx_persona.real import PinPreparationError, RateLimitedError
+
+        self.sign_in()
+        self.c.on_message(message("m1", "c1", 1, sender="u_a", text="周五开会吗"))
+        pin = {"name": "larkx_pin", "args": {"chat": "c1", "message_id": "m1"}, "request_id": "pin_limited"}
+        self.backend.pin_error = RateLimitedError("rate limited", 2000)
+        with self.assertRaises(RpcError) as raised:
+            self.c.actions_do(pin)
+        self.assertEqual(raised.exception.code, "rate_limited")
+        self.backend.pin_error = None
+        self.assertEqual(self.c.actions_do(pin), {"text": "已置顶（m1）。"})
+
+        unpin = {"name": "larkx_unpin", "args": {"chat": "c1", "message_id": "m1"}, "request_id": "unpin_lookup"}
+        self.backend.pin_error = PinPreparationError("could not read the message's pin")
+        with self.assertRaises(RpcError) as raised:
+            self.c.actions_do(unpin)
+        self.assertNotIn("不确定", raised.exception.message)
+        self.backend.pin_error = None
+        self.assertEqual(self.c.actions_do(unpin), {"text": "已取消置顶（m1）。"})
+        self.assertEqual(self.backend.pin_calls,
+                         [("pin", "c1", "m1"), ("pin", "c1", "m1"), ("unpin", "c1", "m1"), ("unpin", "c1", "m1")])
+
     def test_my_reaction_on_the_last_message_is_reported_as_evidence(self):
         self.sign_in()
         self.c.on_message(message("m1", "c1", 1, text="收到请回复"))

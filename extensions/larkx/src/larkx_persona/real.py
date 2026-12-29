@@ -2091,24 +2091,33 @@ class RealBackend:
         return True
 
     def pin_remove(self, chat, message_id):
-        """Unpin one message: look up the pin id by message id, then delete that pin."""
+        """Unpin one message: look up the pin id by message id, then delete that pin.
+
+        Only the DeletePinRequest can change the pin. Any failure while reading the pin (other than a rate limit
+        or an explicit refusal) is a PinPreparationError, so the caller knows nothing was sent and may retry.
+        """
         chat_id = _pin_id(chat, "chat_id")
         mid = _pin_id(message_id, "message_id")
-        resp = self._api_call("pin.PullPinsByMessageIDsRequest", {"messageIds": [mid]}) or {}
-        raw = resp.get("pins") or {}
-        if hasattr(raw, "values"):
-            raw = list(raw.values())
-        elif not isinstance(raw, (list, tuple)):
-            raw = []
-        pins = [p for p in raw if isinstance(p, dict) and not _pin_number(p.get("deletedTime"))]
-        if not pins:
-            raise SendPreparationError("message is not pinned")
-        pin = pins[0]
-        pin_id = _pin_id(pin.get("id"), "pin_id")
-        raw_chat = pin.get("chatId")
-        pin_chat = chat_id
-        if raw_chat not in (None, "", 0, "0"):
-            pin_chat = _pin_id(raw_chat, "chat_id")
+        try:
+            resp = self._api_call("pin.PullPinsByMessageIDsRequest", {"messageIds": [mid]}) or {}
+            raw = resp.get("pins") or {}
+            if hasattr(raw, "values"):
+                raw = list(raw.values())
+            elif not isinstance(raw, (list, tuple)):
+                raw = []
+            pins = [p for p in raw if isinstance(p, dict) and not _pin_number(p.get("deletedTime"))]
+            if not pins:
+                raise SendPreparationError("message is not pinned")
+            pin = pins[0]
+            pin_id = _pin_id(pin.get("id"), "pin_id")
+            raw_chat = pin.get("chatId")
+            pin_chat = chat_id
+            if raw_chat not in (None, "", 0, "0"):
+                pin_chat = _pin_id(raw_chat, "chat_id")
+        except (Expired, RateLimitedError, SendRejectedError, SendPreparationError):
+            raise
+        except Exception as e:
+            raise PinPreparationError("could not read the message's pin") from e
         self._pin_write("pin.DeletePinRequest", {"id": pin_id, "chatId": pin_chat})
         return True
 
@@ -2787,6 +2796,10 @@ def _extract_rejected_error(raw, L, P, *, packet_payload=False):
 
 class SendPreparationError(ValueError):
     """Building the message failed before the gateway was called."""
+
+
+class PinPreparationError(RuntimeError):
+    """Reading a message's pin for unpinning failed before any pin write was sent; nothing changed."""
 
 
 def _validate_forward_id(value, name):

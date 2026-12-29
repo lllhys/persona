@@ -21,7 +21,8 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 UPSTREAM = os.environ.get("LARKX_UPSTREAM", "")
 DEPS = os.environ.get("LARKX_DEPS", "")
 
-from larkx_persona.real import RealBackend, SendPreparationError, SendRejectedError, mute_state, parse_markdown_rich_text
+from larkx_persona.real import (PinPreparationError, RateLimitedError, RealBackend, SendPreparationError,
+                               SendRejectedError, mute_state, parse_markdown_rich_text)
 
 
 class OutboundMarkdownTest(unittest.TestCase):
@@ -464,6 +465,33 @@ class PinsTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as raised:
             backend.pin_add("22", "100")
         self.assertNotIsInstance(raised.exception, SendRejectedError)
+
+    def test_pin_remove_lookup_failure_is_a_preparation_error_not_a_write(self):
+        class Response:
+            status_code = 429
+
+        client = _PinClient()
+        backend = self.backend(client)
+        client.errors["pin.PullPinsByMessageIDsRequest"] = RuntimeError("network failed")
+        with self.assertRaises(PinPreparationError):
+            backend.pin_remove("22", "100")
+        self.assertEqual(client.calls, [("pin.PullPinsByMessageIDsRequest", {"messageIds": [100]})])
+
+        limited = RuntimeError("too many requests")
+        limited.response = Response()
+        client.calls.clear()
+        client.errors["pin.PullPinsByMessageIDsRequest"] = limited
+        with self.assertRaises(RateLimitedError):
+            backend.pin_remove("22", "100")
+        self.assertEqual(client.calls, [("pin.PullPinsByMessageIDsRequest", {"messageIds": [100]})])
+
+        client.calls.clear()
+        client.errors.clear()
+        client.pins_by_message = {"100": {"id": 77, "chatId": 22}}
+        client.errors["pin.DeletePinRequest"] = RuntimeError("result unknown")
+        with self.assertRaises(RuntimeError) as raised:
+            backend.pin_remove("22", "100")
+        self.assertNotIsInstance(raised.exception, PinPreparationError)
 
 
 class _WsClient:
