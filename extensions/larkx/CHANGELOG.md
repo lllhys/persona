@@ -1,8 +1,11 @@
 # larkx changelog
 
-## 0.16.0 - 2026-12-29
+## 0.17.0 - 2026-12-29
 
 - Declare an explicit `agent_tools` allowlist so coding Agents can use 12 read-only Feishu tools: `larkx_status`, `larkx_chats`, `larkx_messages`, `larkx_history`, `larkx_context`, `larkx_search_messages`, `larkx_message_emotions`, `larkx_members`, `larkx_search_docs`, `larkx_read_doc`, `larkx_thread` and `larkx_search`. Write actions and `larkx_read_state` are excluded, and no wildcard is used.
+
+## 0.16.0 - 2026-12-29
+
 - Add the read-only `larkx_pinned` tool to list a chat's pinned messages, newest first, with each message's id, sender, time and text.
 - Add confirmed `larkx_pin` and `larkx_unpin` actions for known messages in a chat. Unpinning looks up the pin id by message id before deleting it; the connector rejects unknown, cross-chat, system, recalled and deleted targets and keeps the same `request_id` idempotent.
 
