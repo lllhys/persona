@@ -1,10 +1,13 @@
 # larkx changelog
 
+## 0.20.0 - 2026-12-29
+
+- Add an optional boolean `reply_in_thread` to `larkx_send`. Omitting it keeps today's native topic reply behavior; `false` sends a quoted reply in the main chat stream instead, with `image` and `file` following the same placement. Non-boolean values are rejected as `invalid_params`.
+
 ## 0.19.0 - 2026-12-29
 
 - Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
 - Keep message emoji marker text on the static glyph map or bracketed key; localized labels stay in the emoji catalogue. No image URLs are returned.
-- Add an optional boolean `reply_in_thread` to `larkx_send`. Omitting it keeps today's native topic reply behavior; `false` sends a quoted reply in the main chat stream instead, with `image` and `file` following the same placement. Non-boolean values are rejected as `invalid_params`.
 
 ## 0.18.0 - 2026-12-29
 
