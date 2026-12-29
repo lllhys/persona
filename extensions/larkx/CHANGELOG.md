@@ -6,6 +6,10 @@
 - Serve file, voice and video media through `connector.thread.media` and `connector.archive.media` with the existing `m:<message>:<key>` refs and 4 MB / 20 MB caps, sniffing MIME from the bytes when needed. Resource keys stay out of logs and message parts.
 - Emit `file`, `audio` and `video` parts in Persona Messages (with name/size/ext, duration and a video poster where known), and let the message media route serve non-image bytes with a sensible MIME instead of 415; video posters are served with `?cover=1`.
 
+## 0.19.1 - 2026-12-29
+
+- Report the original topic root for guest requests inside a private chat topic when the root is stored in that chat. This lets the owner continue the same conversation after a visitor follows up. Main-stream quotes keep their own request IDs.
+
 ## 0.19.0 - 2026-12-29
 
 - Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
