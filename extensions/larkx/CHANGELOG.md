@@ -1,5 +1,10 @@
 # larkx changelog
 
+## 0.15.0 - 2026-12-29
+
+- Serve `GET /emojis` and `GET /reactions/quick` from the signed-in account's emoji resources, panel groups and most-used reactions (`reactions.PullEmojiResourcesRequest`, `reactions.PullEmojiPanelRequest`, `reactions.PullUserMRUReactionsRequest`), cached for about an hour and bounded in size. Errors and empty answers fall back to the static emoji map.
+- Use the cached account label for message emoji markers when the catalogue is loaded, falling back to the static map or bracketed key. No image URLs are returned.
+
 ## 0.14.2 - 2026-12-29
 
 - Offer the signed-in account for ordinary Lark CLI Inbox replies when Feishu confirms the exact conversation. The sender hint explains that the reply posts as a new message. Threads and unverified destinations stay unavailable.
